@@ -1,0 +1,19 @@
+{
+  "actorSpecification": 1,
+  "name": "store-radar-dual-store-intel",
+  "title": "App Store & Google Play Competitor Pricing, IAP & 1-3★ Pain-Point Radar (MCP Ready)",
+  "description": "Cross-platform Apple App Store & Google Play intelligence: extracts real IAP tiers, installs, and clusters 1-3★ negative reviews into a commercial battlecard with 0-100 opportunity score. Native MCP tool for Claude, Cursor & AI Agents.",
+  "version": "2.0",
+  "minMemoryMbytes": 256,
+  "maxMemoryMbytes": 1024,
+  "meta": {
+    "templateId": "js-start"
+  },
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
+  "dockerfile": "../Dockerfile",
+  "readme": "../README.md"
+}

@@ -1,36 +1,53 @@
 #!/usr/bin/env node
 /**
- * store-radar-mcp — Zero-dependency MCP Server (JSON-RPC 2.0 over stdio) + CLI
+ * store-radar-mcp v2.0 — Zero-dependency Dual-Store (iOS App Store + Google Play) MCP Server + CLI
  *
  * Modes:
  *   1. MCP Server over stdio (default when invoked with no args or `serve`):
  *      Supports newline-delimited JSON-RPC 2.0 (MCP standard) AND Content-Length framed messages.
+ *      Includes 2026 MCP Tool Annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
  *   2. Direct CLI:
- *      store-radar-mcp probe --country cn --keywords "提词器,悬浮提词" [--offline] [--json]
- *      store-radar-mcp compare --country us --keywords "habit tracker,daily routine" [--license OPC1...]
- *      store-radar-mcp battlecard --country cn --keywords "提词器" [--license OPC1...]
+ *      store-radar-mcp probe --country us --platform both --keywords "teleprompter" [--offline] [--json]
+ *      store-radar-mcp compare --country us --platform both --keywords "habit tracker,daily routine" [--license OPC1...]
+ *      store-radar-mcp battlecard --country cn --platform both --keywords "提词器" [--license OPC1...]
  *      store-radar-mcp activate <OPC1_TOKEN>
  *      store-radar-mcp status
  */
 
 import { probeKeyword, compareMatrix, generateBattlecard } from "../src/radar.mjs";
 import { activateLicense, getLicenseStatus, PRODUCT_SLUG } from "../src/license.mjs";
+import { verifyProEntitlement } from "../src/license-web.mjs";
 
 const SERVER_NAME = "store-radar-mcp";
-const SERVER_VERSION = "1.0.0";
+const SERVER_VERSION = "2.0.0";
 const DEFAULT_PROTOCOL_VERSION = "2024-11-05";
+
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
 
 export const MCP_TOOLS = [
   {
     name: "probe_keyword",
     description:
-      "[FREE] Query Apple App Store iTunes Search API + Customer Reviews RSS for a keyword. Returns top 5 competitors (pricing, rating, review count, vulnerability score) and verbatim 1-3 star user complaints.",
+      "[FREE] Query live Apple App Store (with real IAP pricing tiers) and/or Google Play Store (with installs, IAP ranges & star-filtered 1-3★ reviews) for a keyword. Returns top competitors, vulnerability scores, and verbatim complaints.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {
         keyword: { type: "string", description: "Search keyword, e.g. 'teleprompter' or '提词器'" },
-        country: { type: "string", description: "2-letter App Store storefront code (e.g. 'us', 'cn', 'jp')", default: "us" },
-        limit: { type: "number", description: "Max competitors to return (1-10)", default: 5 },
+        country: { type: "string", description: "2-letter storefront code (e.g. 'us', 'cn', 'jp', 'gb')", default: "us" },
+        platform: {
+          type: "string",
+          enum: ["ios", "android", "both"],
+          description: "Target store: 'ios' (Apple App Store), 'android' (Google Play), or 'both' (cross-platform)",
+          default: "ios",
+        },
+        limit: { type: "number", description: "Max competitors per store (1-10)", default: 5 },
+        include_iap: { type: "boolean", description: "Extract live Apple In-App Purchase price tiers", default: true },
         use_fixture: { type: "boolean", description: "Use deterministic offline fixture dataset", default: false },
       },
       required: ["keyword"],
@@ -39,7 +56,8 @@ export const MCP_TOOLS = [
   {
     name: "compare_matrix",
     description:
-      "[PRO] Multi-keyword deduplicated App Store competitor matrix + bilingual 1-3 star pain-point clustering heatmap. Requires a valid OPC1. license key (`store-radar-mcp` or `*`).",
+      "[PRO] Multi-keyword deduplicated dual-store (iOS + Google Play) competitor pricing/IAP matrix + bilingual 1-3★ pain-point clustering heatmap. Requires a valid OPC1. or Creem Pro license key.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {
@@ -48,9 +66,16 @@ export const MCP_TOOLS = [
           items: { type: "string" },
           description: "List of related niche keywords to cross-compare and deduplicate",
         },
-        country: { type: "string", description: "2-letter App Store storefront code", default: "us" },
-        limit_per_keyword: { type: "number", description: "Competitors per keyword (1-10)", default: 5 },
-        license_key: { type: "string", description: "Optional inline OPC1.<payload>.<sig> Pro license token" },
+        country: { type: "string", description: "2-letter storefront code", default: "us" },
+        platform: {
+          type: "string",
+          enum: ["ios", "android", "both"],
+          description: "Target store: 'both' (iOS + Google Play), 'ios', or 'android'",
+          default: "ios",
+        },
+        limit_per_keyword: { type: "number", description: "Competitors per keyword per store (1-10)", default: 5 },
+        include_iap: { type: "boolean", description: "Extract live Apple In-App Purchase price tiers", default: true },
+        license_key: { type: "string", description: "Optional inline OPC1. or Creem Pro license key" },
         use_fixture: { type: "boolean", description: "Use deterministic offline fixture dataset", default: false },
       },
       required: ["keywords"],
@@ -59,17 +84,25 @@ export const MCP_TOOLS = [
   {
     name: "generate_battlecard",
     description:
-      "[PRO] Generate a ready-to-ship Markdown Commercial Battlecard: Opportunity Score (0-100), deduplicated pricing table, clustered 1-3★ verbatim quotes, anti-subscription buyout anchor, and ASO hooks. Requires OPC1. license.",
+      "[PRO] Generate a ready-to-ship Dual-Store (iOS + Google Play) Markdown Commercial Battlecard: Opportunity Score (0-100), real IAP tiers & vulnerability table, clustered 1-3★ verbatim quotes, anti-subscription buyout anchor, and ASO title hooks.",
+    annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
       properties: {
         keywords: {
           type: "array",
           items: { type: "string" },
-          description: "Seed keywords for the target App Store niche",
+          description: "Seed keywords for the target App Store / Google Play niche",
         },
-        country: { type: "string", description: "2-letter App Store storefront code", default: "us" },
-        license_key: { type: "string", description: "Optional inline OPC1.<payload>.<sig> Pro license token" },
+        country: { type: "string", description: "2-letter storefront code", default: "us" },
+        platform: {
+          type: "string",
+          enum: ["ios", "android", "both"],
+          description: "Target store: 'both' (iOS + Google Play), 'ios', or 'android'",
+          default: "ios",
+        },
+        include_iap: { type: "boolean", description: "Extract live Apple In-App Purchase price tiers", default: true },
+        license_key: { type: "string", description: "Optional inline OPC1. or Creem Pro license key" },
         use_fixture: { type: "boolean", description: "Use deterministic offline fixture dataset", default: false },
       },
       required: ["keywords"],
@@ -81,16 +114,34 @@ function buildProPaywallMessage(toolName, status) {
   return [
     `🔒 Pro License Required for \`${toolName}\` (Status: ${status.reason})`,
     "",
-    `Store Radar MCP Free includes unlimited \`probe_keyword\` calls.`,
-    `Unlock \`compare_matrix\` & \`generate_battlecard\` permanently with a one-time buyout ($19 / ¥68 — zero recurring fees):`,
+    `Store Radar MCP Free includes unlimited \`probe_keyword\` calls across iOS & Google Play.`,
+    `Unlock \`compare_matrix\` & \`generate_battlecard\` permanently ($19 one-time buyout or $9/mo via Creem):`,
     "",
-    `1. Purchase lifetime OPC1. license:`,
-    `   - Email: a3152557994@gmail.com or 3152557994@qq.com (Subject: Buy store-radar-mcp Pro)`,
-    `   - Web: https://a3152557994-ship-it.github.io/store-radar-mcp/`,
-    `2. Activate offline in 1 second:`,
-    `   - CLI: npx store-radar-mcp activate OPC1.<payload>.<sig>`,
+    `1. Get your Pro key instantly:`,
+    `   - Web & Creem Checkout: https://a3152557994-ship-it.github.io/store-radar-mcp/`,
+    `   - Or run pay-per-use on Apify Store (no subscription needed)`,
+    `   - Direct Email: a3152557994@gmail.com / 3152557994@qq.com`,
+    `2. Activate in 1 second:`,
+    `   - CLI: npx store-radar-mcp activate <LICENSE_KEY>`,
     `   - Or set env \`STORE_RADAR_LICENSE_KEY\` in your \`mcp.json\`.`,
   ].join("\n");
+}
+
+async function resolveProStatus(inlineToken) {
+  const local = getLicenseStatus({
+    expectedProduct: PRODUCT_SLUG,
+    inlineToken,
+  });
+  if (local.active) return local;
+
+  const candidate = inlineToken || process.env.STORE_RADAR_LICENSE_KEY || "";
+  if (candidate && !candidate.startsWith("OPC1.") && process.env.CREEM_API_KEY) {
+    return verifyProEntitlement(candidate, {
+      creemApiKey: process.env.CREEM_API_KEY,
+      creemBaseUrl: process.env.CREEM_API_BASE_URL,
+    });
+  }
+  return local;
 }
 
 export async function handleJsonRpcMessage(msg) {
@@ -102,7 +153,6 @@ export async function handleJsonRpcMessage(msg) {
     };
   }
 
-  // JSON-RPC notifications (no `id` property) do not produce a response
   if (!("id" in msg)) {
     return null;
   }
@@ -148,7 +198,9 @@ export async function handleJsonRpcMessage(msg) {
         const res = await probeKeyword({
           keyword: args.keyword,
           country: args.country || "us",
+          platform: args.platform || "ios",
           limit: args.limit || 5,
+          includeIap: args.include_iap !== false,
           use_fixture: Boolean(args.use_fixture),
         });
         return {
@@ -162,10 +214,7 @@ export async function handleJsonRpcMessage(msg) {
       }
 
       if (toolName === "compare_matrix" || toolName === "generate_battlecard") {
-        const status = getLicenseStatus({
-          expectedProduct: PRODUCT_SLUG,
-          inlineToken: args.license_key,
-        });
+        const status = await resolveProStatus(args.license_key);
         if (!status.active) {
           return {
             jsonrpc: "2.0",
@@ -181,7 +230,9 @@ export async function handleJsonRpcMessage(msg) {
           const matrix = await compareMatrix({
             keywords: args.keywords,
             country: args.country || "us",
+            platform: args.platform || "ios",
             limitPerKeyword: args.limit_per_keyword || 5,
+            includeIap: args.include_iap !== false,
             use_fixture: Boolean(args.use_fixture),
           });
           return {
@@ -197,6 +248,8 @@ export async function handleJsonRpcMessage(msg) {
         const card = await generateBattlecard({
           keywords: args.keywords,
           country: args.country || "us",
+          platform: args.platform || "ios",
+          includeIap: args.include_iap !== false,
           use_fixture: Boolean(args.use_fixture),
         });
         return {
@@ -207,16 +260,7 @@ export async function handleJsonRpcMessage(msg) {
               { type: "text", text: card.markdown },
               {
                 type: "text",
-                text: JSON.stringify(
-                  {
-                    opportunityScore: card.opportunityScore,
-                    verdict: card.verdict,
-                    buyoutRecommendation: card.buyoutRecommendation,
-                    asoHooks: card.asoHooks,
-                  },
-                  null,
-                  2,
-                ),
+                text: JSON.stringify(card.agentSummary, null, 2),
               },
             ],
             isError: false,
@@ -263,7 +307,6 @@ function startMcpStdioServer() {
     while (buffer.length > 0) {
       const preview = buffer.subarray(0, Math.min(buffer.length, 64)).toString("utf8");
 
-      // Support Content-Length header framing if client sends it
       if (/^Content-Length:/i.test(preview)) {
         const headerEnd = buffer.indexOf("\r\n\r\n");
         if (headerEnd === -1) return;
@@ -292,7 +335,6 @@ function startMcpStdioServer() {
         continue;
       }
 
-      // Standard MCP newline-delimited JSON-RPC
       const nlIdx = buffer.indexOf("\n");
       if (nlIdx === -1) return;
       const line = buffer.subarray(0, nlIdx).toString("utf8").trim();
@@ -350,15 +392,15 @@ function parseCliFlags(argv) {
 
 function printHelp() {
   console.log(`store-radar-mcp v${SERVER_VERSION}
-App Store Competitor Pricing & 1-3★ Pain-Point Clustering MCP Server + CLI
+Dual-Store (iOS App Store + Google Play) Competitor Pricing, IAP & 1-3★ Pain-Point MCP Server + CLI
 
 Usage:
-  store-radar-mcp                                      Start MCP Server over stdio
-  store-radar-mcp probe --country cn --keywords "提词器" [--offline] [--json]
-  store-radar-mcp compare --country us --keywords "habit tracker,daily routine" [--license <OPC1...>]
-  store-radar-mcp battlecard --country cn --keywords "提词器,悬浮提词" [--license <OPC1...>]
-  store-radar-mcp activate <OPC1.<payload>.<sig>>      Verify & save offline Pro license
-  store-radar-mcp status                               Show local Pro license status
+  store-radar-mcp                                                        Start MCP Server over stdio
+  store-radar-mcp probe --country us --platform both --keywords "habit" [--offline] [--json]
+  store-radar-mcp compare --country us --platform both --keywords "habit,routine" [--license <KEY>]
+  store-radar-mcp battlecard --country cn --platform both --keywords "提词器" [--license <KEY>]
+  store-radar-mcp activate <OPC1.<payload>.<sig>>                        Verify & save offline Pro license
+  store-radar-mcp status                                                 Show local Pro license status
 `);
 }
 
@@ -404,8 +446,10 @@ async function runCli(argv) {
   }
 
   const country = String(flags.country || "us").toLowerCase();
+  const platform = String(flags.platform || "ios").toLowerCase();
   const rawKw = String(flags.keywords || flags.keyword || flags._[1] || "").trim();
   const offline = Boolean(flags.offline);
+  const includeIap = !flags["no-iap"];
 
   if (sub === "probe") {
     if (!rawKw) {
@@ -420,7 +464,9 @@ async function runCli(argv) {
         await probeKeyword({
           keyword: kw,
           country,
+          platform,
           limit: Number(flags.limit || 5),
+          includeIap,
           offline,
           fallbackToFixture: Boolean(flags["fallback-fixture"]),
         }),
@@ -431,13 +477,14 @@ async function runCli(argv) {
       return;
     }
     for (const r of results) {
-      console.log(`\n📡 Probe [${r.country.toUpperCase()}] "${r.keyword}" (${r.competitorCount} apps, ${r.mode})`);
+      console.log(`\n📡 Probe [${r.country.toUpperCase()} · ${r.platform}] "${r.keyword}" (${r.competitorCount} apps, ${r.mode})`);
       for (const app of r.competitors) {
+        const iap = app.iapRange ? ` | IAP: ${app.iapRange}` : "";
         console.log(
-          `  • ${app.name} | ${app.formattedPrice} | ${app.rating}★ (${app.ratingCount}) | Vulnerability: ${app.vulnerabilityScore}/100`,
+          `  • [${app.platform.toUpperCase()}] ${app.name} | ${app.formattedPrice}${iap} | ${app.rating}★ (${app.ratingCount}) | Vulnerability: ${app.vulnerabilityScore}/100`,
         );
         for (const rev of app.negativeReviews.slice(0, 2)) {
-          console.log(`      [${rev.rating}★] ${rev.title}: ${rev.content.slice(0, 90)}`);
+          console.log(`      [${rev.rating}★] ${rev.title ? `${rev.title}: ` : ""}${rev.content.slice(0, 95)}`);
         }
       }
     }
@@ -445,7 +492,7 @@ async function runCli(argv) {
   }
 
   if (sub === "compare" || sub === "battlecard") {
-    const status = getLicenseStatus({ inlineToken: flags.license });
+    const status = await resolveProStatus(flags.license);
     if (!status.active) {
       console.error(buildProPaywallMessage(sub, status));
       process.exitCode = 2;
@@ -460,6 +507,8 @@ async function runCli(argv) {
       const matrix = await compareMatrix({
         keywords: rawKw,
         country,
+        platform,
+        includeIap,
         offline,
       });
       console.log(JSON.stringify(matrix, null, 2));
@@ -468,6 +517,8 @@ async function runCli(argv) {
     const card = await generateBattlecard({
       keywords: rawKw,
       country,
+      platform,
+      includeIap,
       offline,
     });
     console.log(flags.json ? JSON.stringify(card, null, 2) : card.markdown);

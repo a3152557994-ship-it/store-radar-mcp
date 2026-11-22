@@ -1,12 +1,17 @@
 /**
- * Store Radar Core Engine:
- * 1. Real-time Apple iTunes Search API + Customer Reviews RSS JSON querying (zero dependencies)
- * 2. Bilingual (EN + ZH) 1-3 star pain-point clustering & verbatim quote extraction
- * 3. Multi-keyword deduplicated competitor pricing/vulnerability matrix
- * 4. Actionable Markdown Commercial Battlecard generator for indie developers
+ * Store Radar Core Engine v2.0 (Dual-Store iOS App Store + Google Play):
+ * 1. Real-time Apple iTunes Search API + Apple App Store IAP tier extractor + Customer Reviews RSS JSON
+ * 2. Real-time Google Play Store Search + App Details (Installs + IAP Range) + Star-Filtered 1-3★ Reviews RPC
+ * 3. Bilingual (EN + ZH) 1-3 star pain-point clustering & verbatim quote extraction
+ * 4. Multi-keyword deduplicated cross-platform pricing/vulnerability matrix
+ * 5. Actionable Markdown Commercial Battlecard + compact AI Agent summary
+ *
+ * Zero external dependencies — runs identically in Node.js >=20, Apify Actors, and Cloudflare Workers.
  */
 
 import { getOfflineSearchApps, getOfflineNegativeReviews } from "./fixtures.mjs";
+import { fetchAppleAppPageMeta, summarizeIapTiers } from "./apple-iap.mjs";
+import { fetchGooglePlaySearchApps, fetchGooglePlayNegativeReviews } from "./google-play.mjs";
 
 export const PAIN_CATEGORIES = [
   {
@@ -126,6 +131,7 @@ export const PAIN_CATEGORIES = [
       /create an account/i,
       /email account/i,
       /privacy/i,
+      /tracking people/i,
       /强制登录/,
       /强制手机号/,
       /手机号/,
@@ -147,6 +153,7 @@ export const PAIN_CATEGORIES = [
       /widget(s)?/i,
       /lock screen/i,
       /complicated/i,
+      /can't use it over/i,
       /缺少/,
       /不支持/,
       /简陋/,
@@ -164,12 +171,21 @@ const STOPWORDS_EN = new Set([
   "cant", "doesnt", "app", "apps", "use", "used", "using", "like", "really", "also",
 ]);
 
+function normalizePlatform(raw, defaultPlatform = "ios") {
+  const val = String(raw || defaultPlatform).toLowerCase().trim();
+  if (val === "both" || val === "all" || val === "dual") return "both";
+  if (val === "android" || val === "google_play" || val === "googleplay" || val === "gp") return "android";
+  return "ios";
+}
+
 function normalizeAppRecord(raw) {
   const price = typeof raw.price === "number" ? raw.price : Number(raw.price || 0);
   const desc = String(raw.description || raw.descriptionSnippet || "");
   const hasSubHint =
     /subscri|auto[- ]?renew|\/mo|\/yr|会员|订阅|自动续费|内购|trial|vip/i.test(desc);
   return {
+    platform: "ios",
+    storeId: String(raw.trackId),
     trackId: Number(raw.trackId),
     name: String(raw.trackName || raw.name || "Unknown App").trim(),
     bundleId: String(raw.bundleId || ""),
@@ -182,6 +198,9 @@ function normalizeAppRecord(raw) {
     genre: String(raw.primaryGenreName || raw.genre || ""),
     rating: Number(Number(raw.averageUserRating || raw.rating || 0).toFixed(2)),
     ratingCount: Number(raw.userRatingCount || raw.ratingCount || 0),
+    installs: null,
+    iapRange: null,
+    iapSummary: summarizeIapTiers([]),
     version: String(raw.version || ""),
     lastUpdated: String(raw.currentVersionReleaseDate || raw.lastUpdated || "").slice(0, 10),
     url: String(raw.trackViewUrl || raw.url || ""),
@@ -189,13 +208,92 @@ function normalizeAppRecord(raw) {
   };
 }
 
+const BROWSER_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+function parseLocalizedRatingCount(raw) {
+  if (typeof raw === "number") return raw;
+  const s = String(raw || "").trim().replace(/,/g, "");
+  const m = s.match(/^([0-9.]+)\s*(万|K|M)?$/i);
+  if (!m) return Number(s) || 0;
+  const val = parseFloat(m[1]);
+  const unit = (m[2] || "").toUpperCase();
+  if (unit === "万") return Math.round(val * 10000);
+  if (unit === "K") return Math.round(val * 1000);
+  if (unit === "M") return Math.round(val * 1000000);
+  return Math.round(val);
+}
+
 /**
- * Query Apple iTunes Search API for software apps in a given country storefront.
+ * Fallback iOS App Store search via `apps.apple.com/{country}/iphone/search?term=...`
+ * (bypasses shared-IP HTTP 429 limits on `itunes.apple.com/search` from serverless edges).
+ */
+async function fetchAppleWebSearchFallback(keyword, country, limit, fetcher, timeoutMs) {
+  const url = `https://apps.apple.com/${encodeURIComponent(country)}/iphone/search?term=${encodeURIComponent(keyword)}`;
+  const res = await fetcher(url, {
+    headers: {
+      "User-Agent": BROWSER_UA,
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": country === "cn" ? "zh-CN,zh;q=0.9,en;q=0.7" : "en-US,en;q=0.9",
+    },
+    signal: AbortSignal.timeout(timeoutMs || 10000),
+  });
+  if (!res.ok) throw new Error(`Apple Web Search HTTP ${res.status}`);
+  const html = await res.text();
+  const s = html.match(/<script[^>]+id=["']serialized-server-data["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!s) return [];
+  const data = JSON.parse(s[1]);
+  const seen = new Set();
+  const apps = [];
+  const stack = [data];
+  while (stack.length > 0 && apps.length < limit) {
+    const node = stack.pop();
+    if (!node || typeof node !== "object") continue;
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i -= 1) stack.push(node[i]);
+      continue;
+    }
+    if (node.adamId && node.title && node.bundleId && !seen.has(String(node.adamId))) {
+      seen.add(String(node.adamId));
+      const offer = node.offerDisplayProperties || {};
+      const hasIap = Boolean(offer.hasInAppPurchases);
+      const priceText = String(offer?.titles?.standard || offer?.priceFormatted || "Free");
+      const priceNumMatch = priceText.match(/(\d+(?:\.\d+)?)/);
+      const price = /free|获取|免费|get/i.test(priceText) ? 0 : priceNumMatch ? Number(priceNumMatch[1]) : 0;
+      apps.push(
+        normalizeAppRecord({
+          trackId: Number(node.adamId),
+          trackName: node.title,
+          bundleId: node.bundleId,
+          sellerName: node.developerName || node.subtitle || "",
+          price,
+          formattedPrice: price > 0 ? priceText : country === "cn" ? "免费" : "Free",
+          currency: country === "cn" ? "CNY" : "USD",
+          primaryGenreName: node.genre || "",
+          averageUserRating: Number(node.rating || 0),
+          userRatingCount: parseLocalizedRatingCount(node.ratingCount),
+          trackViewUrl: `https://apps.apple.com/${country}/app/id${node.adamId}`,
+          description: `${node.subtitle || ""}${hasIap ? " In-App Purchases available." : ""}`,
+        }),
+      );
+      continue;
+    }
+    const vals = Object.values(node);
+    for (let i = vals.length - 1; i >= 0; i -= 1) {
+      if (vals[i] && typeof vals[i] === "object") stack.push(vals[i]);
+    }
+  }
+  return apps;
+}
+
+/**
+ * Query Apple iTunes Search API for software apps in a given country storefront,
+ * automatically falling back to Apple Web Search if iTunes API returns HTTP 429/5xx.
  */
 export async function fetchSearchApps(keyword, options = {}) {
   const country = String(options.country || "us").toLowerCase();
   const limit = Math.min(Math.max(Number(options.limit || 5), 1), 25);
-  const offline = Boolean(options.offline || process.env.STORE_RADAR_OFFLINE === "1");
+  const offline = Boolean(options.offline || globalThis.process?.env?.STORE_RADAR_OFFLINE === "1");
   const fetcher = options.fetcher || globalThis.fetch;
 
   if (offline) {
@@ -209,18 +307,27 @@ export async function fetchSearchApps(keyword, options = {}) {
   try {
     const res = await fetcher(url, {
       headers: {
-        "User-Agent": "store-radar-mcp/1.0 (+https://github.com/a3152557994-ship-it/store-radar-mcp)",
-        Accept: "application/json",
+        "User-Agent": BROWSER_UA,
+        Accept: "application/json,text/javascript,*/*;q=0.8",
+        "Accept-Language": country === "cn" ? "zh-CN,zh;q=0.9,en;q=0.7" : "en-US,en;q=0.9",
       },
       signal: AbortSignal.timeout(options.timeoutMs || 10000),
     });
     if (!res.ok) {
       throw new Error(`iTunes Search HTTP ${res.status}`);
     }
-    const data = await res.json();
+    const text = await res.text();
+    const data = JSON.parse(text);
     const results = Array.isArray(data?.results) ? data.results : [];
     return results.slice(0, limit).map(normalizeAppRecord);
   } catch (err) {
+    // Fallback to Apple App Store Web Search SSR JSON (immune to iTunes Search 429 on shared cloud IPs)
+    try {
+      const webApps = await fetchAppleWebSearchFallback(keyword, country, limit, fetcher, options.timeoutMs);
+      if (webApps.length > 0) return webApps;
+    } catch {
+      // Ignore fallback error and handle below
+    }
     if (options.fallbackToFixture) {
       return getOfflineSearchApps(keyword, country, limit).map(normalizeAppRecord);
     }
@@ -234,11 +341,13 @@ export async function fetchSearchApps(keyword, options = {}) {
 export async function fetchNegativeReviews(trackId, options = {}) {
   const country = String(options.country || "us").toLowerCase();
   const maxReviews = Math.min(Math.max(Number(options.maxReviews || 10), 1), 50);
-  const offline = Boolean(options.offline || process.env.STORE_RADAR_OFFLINE === "1");
+  const offline = Boolean(options.offline || globalThis.process?.env?.STORE_RADAR_OFFLINE === "1");
   const fetcher = options.fetcher || globalThis.fetch;
 
   if (offline) {
-    return getOfflineNegativeReviews(trackId, country).slice(0, maxReviews);
+    return getOfflineNegativeReviews(trackId, country)
+      .slice(0, maxReviews)
+      .map((r) => ({ ...r, platform: "ios" }));
   }
 
   const page = Number(options.page || 1);
@@ -247,8 +356,8 @@ export async function fetchNegativeReviews(trackId, options = {}) {
   try {
     const res = await fetcher(url, {
       headers: {
-        "User-Agent": "store-radar-mcp/1.0 (+https://github.com/a3152557994-ship-it/store-radar-mcp)",
-        Accept: "application/json",
+        "User-Agent": BROWSER_UA,
+        Accept: "application/json,text/javascript,*/*;q=0.8",
       },
       signal: AbortSignal.timeout(options.timeoutMs || 10000),
     });
@@ -263,13 +372,13 @@ export async function fetchNegativeReviews(trackId, options = {}) {
 
     const negative = [];
     for (const entry of entries) {
-      // First entry in older Apple RSS feeds can be app metadata without `im:rating`
       const ratingStr = entry?.["im:rating"]?.label;
       if (!ratingStr) continue;
       const rating = Number(ratingStr);
       if (Number.isNaN(rating) || rating > 3) continue;
 
       negative.push({
+        platform: "ios",
         rating,
         title: String(entry?.title?.label || "").trim(),
         content: String(entry?.content?.label || "").trim(),
@@ -282,7 +391,9 @@ export async function fetchNegativeReviews(trackId, options = {}) {
     return negative;
   } catch (err) {
     if (options.fallbackToFixture) {
-      return getOfflineNegativeReviews(trackId, country).slice(0, maxReviews);
+      return getOfflineNegativeReviews(trackId, country)
+        .slice(0, maxReviews)
+        .map((r) => ({ ...r, platform: "ios" }));
     }
     return [];
   }
@@ -303,14 +414,12 @@ export function extractTopPainTerms(reviews, topN = 10) {
     const text = `${rev.title || ""} ${rev.content || ""}`;
     const seenInReview = new Set();
 
-    // English words
     const enMatches = text.toLowerCase().match(/[a-z][a-z0-9-]{3,18}/g) || [];
     for (const word of enMatches) {
       if (STOPWORDS_EN.has(word)) continue;
       seenInReview.add(word);
     }
 
-    // Curated high-signal Chinese phrases + repeated CJK bigrams
     for (const phrase of cjkSignalPhrases) {
       if (text.includes(phrase)) {
         seenInReview.add(phrase);
@@ -330,8 +439,7 @@ export function extractTopPainTerms(reviews, topN = 10) {
 }
 
 /**
- * Cluster 1-3 star reviews into developer-actionable pain point categories.
- * Each review can match one or more categories; unmatched reviews fall into `other_ux`.
+ * Cluster 1-3 star reviews across iOS and Google Play into actionable pain categories.
  */
 export function clusterNegativeReviews(reviews) {
   const list = Array.isArray(reviews) ? reviews : [];
@@ -356,6 +464,7 @@ export function clusterNegativeReviews(reviews) {
       count: 0,
       severityPoints: 0,
       affectedApps: new Set(),
+      platforms: new Set(),
       quotes: [],
     });
   }
@@ -375,9 +484,11 @@ export function clusterNegativeReviews(reviews) {
         b.count += 1;
         b.severityPoints += severity;
         if (rev.appName) b.affectedApps.add(rev.appName);
+        if (rev.platform) b.platforms.add(rev.platform);
         if (b.quotes.length < 4) {
           b.quotes.push({
             rating,
+            platform: rev.platform || "ios",
             appName: rev.appName || null,
             title: rev.title || "",
             excerpt: String(rev.content || "").slice(0, 180),
@@ -392,9 +503,11 @@ export function clusterNegativeReviews(reviews) {
       fallback.count += 1;
       fallback.severityPoints += severity;
       if (rev.appName) fallback.affectedApps.add(rev.appName);
+      if (rev.platform) fallback.platforms.add(rev.platform);
       if (fallback.quotes.length < 4) {
         fallback.quotes.push({
           rating,
+          platform: rev.platform || "ios",
           appName: rev.appName || null,
           title: rev.title || "",
           excerpt: String(rev.content || "").slice(0, 180),
@@ -417,6 +530,7 @@ export function clusterNegativeReviews(reviews) {
       severityScore: b.severityPoints,
       affectedAppCount: b.affectedApps.size,
       affectedApps: [...b.affectedApps],
+      platforms: [...b.platforms],
       quotes: b.quotes,
     }))
     .sort((a, b) => b.severityScore - a.severityScore || b.count - a.count);
@@ -431,19 +545,126 @@ export function clusterNegativeReviews(reviews) {
 
 /**
  * Compute an incumbent Vulnerability Score (0-100):
- * High review count proves market demand; lower star rating (<4.3) + heavy 1-3★ pain = high indie opportunity.
+ * High review count proves market demand; lower star rating (<4.3) + subscription/weekly IAP traps + heavy 1-3★ pain = high opportunity.
  */
 export function computeVulnerabilityScore(app, negativeReviews = []) {
   const demandScore = Math.min(35, Math.log10(Math.max(app.ratingCount, 1) + 1) * 8.5);
   const ratingGap = app.rating > 0 ? Math.max(0, (4.6 - app.rating) * 25) : 15;
-  const subPenalty = app.monetizationModel === "free_with_subscription_or_iap" ? 14 : 4;
+  let subPenalty = app.monetizationModel === "free_with_subscription_or_iap" ? 14 : 4;
+  if (app.iapSummary?.hasWeeklySub) subPenalty += 6;
+  if (app.containsAds) subPenalty += 4;
   const negSignal = Math.min(20, negativeReviews.length * 3.5);
   return Math.min(99, Math.max(5, Math.round(demandScore + ratingGap + subPenalty + negSignal)));
 }
 
+async function fetchStoreAppsForKeyword(keyword, options) {
+  const platform = normalizePlatform(options.platform, "ios");
+  const limit = options.limit;
+  const results = [];
+  const warnings = Array.isArray(options.warnings) ? options.warnings : [];
+
+  const tasks = [];
+  if (platform === "ios" || platform === "both") {
+    tasks.push(
+      fetchSearchApps(keyword, {
+        country: options.country,
+        limit,
+        offline: options.offline,
+        fallbackToFixture: options.fallbackToFixture,
+        fetcher: options.fetcher,
+        timeoutMs: options.timeoutMs,
+      }).catch((err) => {
+        warnings.push(`ios_search_error(${keyword}): ${err?.message || String(err)}`);
+        return [];
+      }),
+    );
+  }
+  if (platform === "android" || platform === "both") {
+    tasks.push(
+      fetchGooglePlaySearchApps(keyword, {
+        country: options.country,
+        limit,
+        offline: options.offline,
+        fallbackToFixture: options.fallbackToFixture,
+        fetcher: options.fetcher,
+        timeoutMs: options.timeoutMs,
+      }).catch((err) => {
+        warnings.push(`android_search_error(${keyword}): ${err?.message || String(err)}`);
+        return [];
+      }),
+    );
+  }
+
+  const settled = await Promise.all(tasks);
+  for (const list of settled) {
+    results.push(...list);
+  }
+  return results;
+}
+
+async function enrichCompetitor(app, options) {
+  const isAndroid = app.platform === "android";
+  const maxReviews = options.maxReviewsPerApp || 6;
+
+  const reviewsPromise = isAndroid
+    ? fetchGooglePlayNegativeReviews(app.storeId, {
+        country: options.country,
+        maxReviews,
+        offline: options.offline,
+        fallbackToFixture: options.fallbackToFixture,
+        fetcher: options.fetcher,
+        timeoutMs: options.timeoutMs,
+      })
+    : fetchNegativeReviews(app.trackId, {
+        country: options.country,
+        maxReviews,
+        offline: options.offline,
+        fallbackToFixture: options.fallbackToFixture,
+        fetcher: options.fetcher,
+        timeoutMs: options.timeoutMs,
+      });
+
+  const pageMetaPromise =
+    !isAndroid && options.includeIap && !options.offline
+      ? fetchAppleAppPageMeta(app.trackId, {
+          country: options.country,
+          fetcher: options.fetcher,
+          timeoutMs: options.timeoutMs,
+        })
+      : Promise.resolve({ iapSummary: app.iapSummary || summarizeIapTiers([]), embeddedReviews: [] });
+
+  const [rssReviews, pageMeta] = await Promise.all([reviewsPromise, pageMetaPromise]);
+  let negativeReviews = rssReviews;
+  if (!isAndroid && negativeReviews.length === 0 && pageMeta.embeddedReviews.length > 0) {
+    const lowEmbedded = pageMeta.embeddedReviews.filter((r) => r.rating <= 3);
+    negativeReviews = (lowEmbedded.length > 0 ? lowEmbedded : pageMeta.embeddedReviews).slice(0, maxReviews);
+  }
+  const iapSummary = pageMeta.iapSummary;
+
+  let monetizationModel = app.monetizationModel;
+  let iapRange = app.iapRange || iapSummary.priceRange || null;
+  if (!isAndroid && iapSummary.count > 0 && app.price === 0) {
+    monetizationModel = "free_with_subscription_or_iap";
+  }
+
+  const hydrated = {
+    ...app,
+    monetizationModel,
+    iapRange,
+    iapSummary,
+  };
+
+  return {
+    ...hydrated,
+    vulnerabilityScore: computeVulnerabilityScore(hydrated, negativeReviews),
+    negativeReviewCountSampled: negativeReviews.length,
+    negativeReviews,
+  };
+}
+
 /**
- * Free MCP Tool: `probe_keyword`
- * Fetches top 5 competitors + verbatim 1-3 star reviews for a single keyword.
+ * Free Tool: `probe_keyword`
+ * Fetches top competitors + real IAP pricing + verbatim 1-3★ reviews for a single keyword across iOS, Android, or both.
  */
 export async function probeKeyword(params = {}) {
   const keyword = String(params.keyword || "").trim();
@@ -451,52 +672,66 @@ export async function probeKeyword(params = {}) {
     throw new Error("Parameter `keyword` is required.");
   }
   const country = String(params.country || "us").toLowerCase();
+  const platform = normalizePlatform(params.platform, "ios");
   const limit = Math.min(Math.max(Number(params.limit || 5), 1), 10);
   const maxReviewsPerApp = Math.min(Math.max(Number(params.maxReviewsPerApp || 5), 1), 15);
   const offline = Boolean(params.offline || params.use_fixture);
+  const includeIap = params.includeIap !== undefined ? Boolean(params.includeIap) : params.include_iap !== false;
 
-  const apps = await fetchSearchApps(keyword, {
+  const warnings = [];
+  const apps = await fetchStoreAppsForKeyword(keyword, {
     country,
+    platform,
     limit,
     offline,
+    warnings,
     fallbackToFixture: Boolean(params.fallbackToFixture),
     fetcher: params.fetcher,
+    timeoutMs: params.timeoutMs,
   });
 
   const enriched = await Promise.all(
-    apps.map(async (app) => {
-      const negativeReviews = await fetchNegativeReviews(app.trackId, {
+    apps.map((app) =>
+      enrichCompetitor(app, {
         country,
-        maxReviews: maxReviewsPerApp,
+        maxReviewsPerApp,
         offline,
+        includeIap,
         fallbackToFixture: Boolean(params.fallbackToFixture),
         fetcher: params.fetcher,
-      });
-      return {
-        ...app,
-        vulnerabilityScore: computeVulnerabilityScore(app, negativeReviews),
-        negativeReviewCountSampled: negativeReviews.length,
-        negativeReviews,
-      };
-    }),
+        timeoutMs: params.timeoutMs,
+      }),
+    ),
   );
+
+  const iosCount = enriched.filter((a) => a.platform === "ios").length;
+  const androidCount = enriched.filter((a) => a.platform === "android").length;
 
   return {
     keyword,
     country,
-    mode: offline ? "offline_fixture" : "live_itunes_api",
+    platform,
+    mode: offline
+      ? "offline_fixture"
+      : platform === "both"
+        ? "live_dual_store_api"
+        : platform === "android"
+          ? "live_google_play_api"
+          : "live_itunes_api",
     competitorCount: enriched.length,
+    platformBreakdown: { ios: iosCount, android: androidCount },
+    ...(warnings.length > 0 ? { warnings } : {}),
     competitors: enriched,
   };
 }
 
 /**
- * Pro MCP Tool: `compare_matrix`
- * Queries multiple keywords, deduplicates competitors, analyzes pricing models, and clusters all 1-3★ reviews.
+ * Pro Tool: `compare_matrix`
+ * Queries multiple keywords across iOS and/or Google Play, deduplicates competitors, analyzes IAP tiers, and clusters all 1-3★ reviews.
  */
 export async function compareMatrix(params = {}) {
   const rawKeywords = Array.isArray(params.keywords)
-    ? params.keywords
+    ? params.keywords.map((s) => String(s).trim()).filter(Boolean)
     : String(params.keywords || "")
         .split(/[,，\n]/)
         .map((s) => s.trim())
@@ -507,77 +742,115 @@ export async function compareMatrix(params = {}) {
   }
 
   const country = String(params.country || "us").toLowerCase();
-  const limitPerKeyword = Math.min(Math.max(Number(params.limitPerKeyword || 5), 1), 10);
+  const platform = normalizePlatform(params.platform, "ios");
+  const limitPerKeyword = Math.min(Math.max(Number(params.limitPerKeyword || params.limit_per_keyword || 5), 1), 10);
+  const maxReviewsPerApp = Math.min(Math.max(Number(params.maxReviewsPerApp || params.max_reviews_per_app || 8), 1), 15);
   const offline = Boolean(params.offline || params.use_fixture);
+  const includeIap = params.includeIap !== undefined ? Boolean(params.includeIap) : params.include_iap !== false;
 
   const appMap = new Map();
+  const warnings = [];
   for (const kw of rawKeywords) {
-    const apps = await fetchSearchApps(kw, {
+    const apps = await fetchStoreAppsForKeyword(kw, {
       country,
+      platform,
       limit: limitPerKeyword,
       offline,
+      warnings,
       fallbackToFixture: Boolean(params.fallbackToFixture),
       fetcher: params.fetcher,
+      timeoutMs: params.timeoutMs,
     });
-    apps.forEach((app, rankIdx) => {
-      const existing = appMap.get(app.trackId);
+
+    const rankByPlatform = { ios: 0, android: 0 };
+    for (const app of apps) {
+      rankByPlatform[app.platform] = (rankByPlatform[app.platform] || 0) + 1;
+      const rank = rankByPlatform[app.platform];
+      const dedupeKey = `${app.platform}:${app.storeId}`;
+      const existing = appMap.get(dedupeKey);
       if (!existing) {
-        appMap.set(app.trackId, {
+        appMap.set(dedupeKey, {
           ...app,
           matchedKeywords: [kw],
-          bestRank: rankIdx + 1,
+          bestRank: rank,
         });
       } else {
         if (!existing.matchedKeywords.includes(kw)) {
           existing.matchedKeywords.push(kw);
         }
-        existing.bestRank = Math.min(existing.bestRank, rankIdx + 1);
+        existing.bestRank = Math.min(existing.bestRank, rank);
       }
-    });
+    }
   }
 
-  const uniqueApps = [...appMap.values()];
-  const allNegativeReviews = [];
+  const rawUniqueApps = [...appMap.values()];
+  const uniqueApps = await Promise.all(
+    rawUniqueApps.map((app) =>
+      enrichCompetitor(app, {
+        country,
+        maxReviewsPerApp,
+        offline,
+        includeIap,
+        fallbackToFixture: Boolean(params.fallbackToFixture),
+        fetcher: params.fetcher,
+        timeoutMs: params.timeoutMs,
+      }),
+    ),
+  );
 
+  const allNegativeReviews = [];
   for (const app of uniqueApps) {
-    const negs = await fetchNegativeReviews(app.trackId, {
-      country,
-      maxReviews: 8,
-      offline,
-      fallbackToFixture: Boolean(params.fallbackToFixture),
-      fetcher: params.fetcher,
-    });
-    app.negativeReviews = negs;
-    app.negativeReviewCountSampled = negs.length;
-    app.vulnerabilityScore = computeVulnerabilityScore(app, negs);
-    for (const r of negs) {
-      allNegativeReviews.push({ ...r, appName: app.name, trackId: app.trackId });
+    for (const r of app.negativeReviews) {
+      allNegativeReviews.push({
+        ...r,
+        platform: app.platform,
+        appName: app.name,
+        storeId: app.storeId,
+        trackId: app.trackId,
+      });
     }
   }
 
   uniqueApps.sort((a, b) => b.vulnerabilityScore - a.vulnerabilityScore || b.ratingCount - a.ratingCount);
 
+  const iosApps = uniqueApps.filter((a) => a.platform === "ios");
+  const androidApps = uniqueApps.filter((a) => a.platform === "android");
   const paidApps = uniqueApps.filter((a) => a.price > 0);
   const subApps = uniqueApps.filter((a) => a.monetizationModel === "free_with_subscription_or_iap");
-  const avgRating =
-    uniqueApps.length > 0
-      ? Number((uniqueApps.reduce((s, a) => s + a.rating, 0) / uniqueApps.length).toFixed(2))
-      : 0;
-  const totalRatings = uniqueApps.reduce((s, a) => s + a.ratingCount, 0);
+  const avg = (list) =>
+    list.length > 0 ? Number((list.reduce((s, a) => s + a.rating, 0) / list.length).toFixed(2)) : 0;
 
+  const avgRating = avg(uniqueApps);
+  const totalRatings = uniqueApps.reduce((s, a) => s + a.ratingCount, 0);
   const painSummary = clusterNegativeReviews(allNegativeReviews);
 
   return {
     country,
+    platform,
     keywords: rawKeywords,
-    mode: offline ? "offline_fixture" : "live_itunes_api",
+    mode: offline
+      ? "offline_fixture"
+      : platform === "both"
+        ? "live_dual_store_api"
+        : platform === "android"
+          ? "live_google_play_api"
+          : "live_itunes_api",
     uniqueCompetitorCount: uniqueApps.length,
+    ...(warnings.length > 0 ? { warnings } : {}),
+    platformBreakdown: {
+      ios: iosApps.length,
+      android: androidApps.length,
+      iosAverageRating: avg(iosApps),
+      androidAverageRating: avg(androidApps),
+    },
     marketMetrics: {
       totalUserRatings: totalRatings,
       averageCompetitorRating: avgRating,
       subscriptionHeavyCount: subApps.length,
       paidUpfrontCount: paidApps.length,
       freeCount: uniqueApps.length - paidApps.length,
+      appsWithWeeklySubTrap: uniqueApps.filter((a) => a.iapSummary?.hasWeeklySub).length,
+      appsWithLifetimeBuyout: uniqueApps.filter((a) => a.iapSummary?.hasLifetimeBuyout).length,
     },
     competitors: uniqueApps,
     painClustering: painSummary,
@@ -585,8 +858,8 @@ export async function compareMatrix(params = {}) {
 }
 
 /**
- * Pro MCP Tool: `generate_battlecard`
- * Produces an executive Markdown Commercial Battlecard + structured go/no-go validation data.
+ * Pro Tool: `generate_battlecard`
+ * Produces an executive Markdown Commercial Battlecard + compact AI Agent summary.
  */
 export async function generateBattlecard(params = {}) {
   const matrix = await compareMatrix(params);
@@ -595,7 +868,6 @@ export async function generateBattlecard(params = {}) {
   const primaryPain = topClusters[0] || null;
   const secondaryPain = topClusters[1] || null;
 
-  // Calculate Opportunity Score (0-100)
   const demandPts = Math.min(40, Math.log10(Math.max(matrix.marketMetrics.totalUserRatings, 1) + 1) * 9);
   const ratingWeaknessPts =
     matrix.marketMetrics.averageCompetitorRating > 0
@@ -617,8 +889,8 @@ export async function generateBattlecard(params = {}) {
         : "CAUTION (Low Review Volume or Entrenched 4.8★ Incumbents)";
 
   const buyoutRecommendation = isCn
-    ? "¥12 – ¥28 一次性买断（免费体验基础功能 + 无广告永久解锁 Pro，正面对冲竞品 ¥198/年自动续费差评）"
-    : "$9.99 – $19.00 One-Time Buyout (Free core utility + Lifetime Pro unlock — direct counter-positioning against $59/yr auto-renew fatigue)";
+    ? "免费下载 + 体验沉没成本导出解锁：月卡 ¥3 / 年卡 ¥9.9–¥12 / 永久买断 ¥15–¥28（正面对冲竞品 ¥198/年自动续费差评）"
+    : "$9.99 – $19.00 One-Time Buyout (or $2.99/mo + $19.99 Lifetime Pro — direct counter-positioning against $59/yr auto-renew fatigue)";
 
   const primaryKw = matrix.keywords[0];
   const asoHooks = isCn
@@ -631,28 +903,46 @@ export async function generateBattlecard(params = {}) {
         `Clean ${primaryKw}: Local-First & One-Time Unlock`,
       ];
 
+  const platformTitle =
+    matrix.platform === "both"
+      ? "iOS App Store + Google Play"
+      : matrix.platform === "android"
+        ? "Google Play"
+        : "iOS App Store";
+
   const lines = [];
-  lines.push(`# Store Radar Commercial Battlecard: \`${matrix.keywords.join(" / ")}\` (${matrix.country.toUpperCase()})`);
+  lines.push(
+    `# Store Radar Commercial Battlecard: \`${matrix.keywords.join(" / ")}\` (${matrix.country.toUpperCase()} · ${platformTitle})`,
+  );
   lines.push("");
   lines.push(`- **Opportunity Score**: **${opportunityScore} / 100** — **${verdict}**`);
-  lines.push(`- **Unique Competitors Analyzed**: ${matrix.uniqueCompetitorCount} apps (${matrix.marketMetrics.totalUserRatings.toLocaleString()} cumulative ratings, avg **${matrix.marketMetrics.averageCompetitorRating}★**)`);
-  lines.push(`- **Sampled 1–3★ Verbatim Complaints**: ${matrix.painClustering.totalNegativeReviews} reviews`);
+  lines.push(
+    `- **Unique Competitors Analyzed**: ${matrix.uniqueCompetitorCount} apps (iOS: ${matrix.platformBreakdown.ios}, Android: ${matrix.platformBreakdown.android} · ${matrix.marketMetrics.totalUserRatings.toLocaleString()} total ratings · avg **${matrix.marketMetrics.averageCompetitorRating}★**)`,
+  );
+  lines.push(
+    `- **Sampled 1–3★ Verbatim Complaints**: ${matrix.painClustering.totalNegativeReviews} reviews`,
+  );
   lines.push(`- **Recommended Pricing Anchor**: ${buyoutRecommendation}`);
   lines.push("");
 
   lines.push("## 1. Competitor Pricing & Vulnerability Matrix");
   lines.push("");
-  lines.push("| App Name | Price / Model | Rating | Reviews | Keywords Matched | Vulnerability |");
-  lines.push("| :--- | :--- | :---: | :---: | :--- | :---: |");
-  for (const app of matrix.competitors.slice(0, 8)) {
-    const modelTag =
-      app.monetizationModel === "paid_upfront"
+  lines.push("| Platform | App Name | Price / Real IAP Tiers | Rating | Reviews / Installs | Vulnerability |");
+  lines.push("| :---: | :--- | :--- | :---: | :---: | :---: |");
+  for (const app of matrix.competitors.slice(0, 10)) {
+    const platBadge = app.platform === "android" ? "Android" : "iOS";
+    const iapDetail = app.iapRange
+      ? `${app.formattedPrice} · IAP: ${app.iapRange}`
+      : app.monetizationModel === "paid_upfront"
         ? `${app.formattedPrice} (Paid)`
         : app.monetizationModel === "free_with_subscription_or_iap"
           ? `${app.formattedPrice} + Sub/IAP`
           : app.formattedPrice;
+    const scaleStr = app.installs
+      ? `${app.ratingCount.toLocaleString()} (${app.installs})`
+      : app.ratingCount.toLocaleString();
     lines.push(
-      `| **${app.name.replace(/\|/g, "/")}** | ${modelTag} | ${app.rating}★ | ${app.ratingCount.toLocaleString()} | ${app.matchedKeywords.join(", ")} | **${app.vulnerabilityScore}/100** |`,
+      `| ${platBadge} | **${app.name.replace(/\|/g, "/")}** | ${iapDetail.replace(/\|/g, "/")} | ${app.rating}★ | ${scaleStr} | **${app.vulnerabilityScore}/100** |`,
     );
   }
   lines.push("");
@@ -666,8 +956,10 @@ export async function generateBattlecard(params = {}) {
       lines.push(`### ${idx + 1}. ${c.labelEn} / ${c.labelZh} (${c.sharePercent}% · ${c.count} mentions)`);
       lines.push(`- **Indie Wedge**: ${isCn ? c.wedgeZh : c.wedgeEn}`);
       for (const q of c.quotes.slice(0, 2)) {
-        const appPrefix = q.appName ? `[${q.appName}] ` : "";
-        lines.push(`- *${q.rating}★ ${appPrefix}"${q.title}"* — "${q.excerpt}"`);
+        const platTag = q.platform === "android" ? "Android" : "iOS";
+        const appPrefix = q.appName ? `[${platTag} · ${q.appName}] ` : `[${platTag}] `;
+        const titlePrefix = q.title ? `"${q.title}" — ` : "";
+        lines.push(`- *${q.rating}★ ${appPrefix}${titlePrefix}*"${q.excerpt}"`);
       }
       lines.push("");
     });
@@ -697,11 +989,30 @@ export async function generateBattlecard(params = {}) {
     lines.push(`   - \`${hook}\``);
   }
 
+  const agentSummary = {
+    opportunityScore,
+    verdict,
+    platform: matrix.platform,
+    country: matrix.country,
+    competitorCount: matrix.uniqueCompetitorCount,
+    platformBreakdown: matrix.platformBreakdown,
+    topPainClusters: topClusters.map((c) => ({
+      id: c.id,
+      label: c.labelEn,
+      sharePercent: c.sharePercent,
+      mentions: c.count,
+      wedge: c.wedgeEn,
+    })),
+    buyoutRecommendation,
+    asoHooks,
+  };
+
   return {
     opportunityScore,
     verdict,
     buyoutRecommendation,
     asoHooks,
+    agentSummary,
     matrix,
     markdown: lines.join("\n"),
   };

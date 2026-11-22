@@ -1,0 +1,54 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "type": "object",
+    "properties": {
+      "platform": { "type": "string", "title": "Platform" },
+      "name": { "type": "string", "title": "App Name" },
+      "developer": { "type": "string", "title": "Developer" },
+      "formattedPrice": { "type": "string", "title": "Download Price" },
+      "iapRange": { "type": "string", "title": "Real IAP Price Range" },
+      "rating": { "type": "number", "title": "Rating" },
+      "ratingCount": { "type": "integer", "title": "Ratings Count" },
+      "installs": { "type": "string", "title": "Installs (Android)" },
+      "vulnerabilityScore": { "type": "integer", "title": "Vulnerability (0-100)" },
+      "negativeReviewCountSampled": { "type": "integer", "title": "1-3★ Sampled" },
+      "topComplaint": { "type": "string", "title": "Top 1-3★ Complaint Excerpt" },
+      "url": { "type": "string", "title": "Store URL" }
+    }
+  },
+  "views": {
+    "overview": {
+      "title": "Competitor Vulnerability & IAP Overview",
+      "transformation": {
+        "fields": [
+          "platform",
+          "name",
+          "formattedPrice",
+          "iapRange",
+          "rating",
+          "ratingCount",
+          "installs",
+          "vulnerabilityScore",
+          "topComplaint",
+          "url"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "platform": { "label": "Store", "format": "text" },
+          "name": { "label": "App Name", "format": "text" },
+          "formattedPrice": { "label": "Price", "format": "text" },
+          "iapRange": { "label": "IAP Range", "format": "text" },
+          "rating": { "label": "Rating", "format": "number" },
+          "ratingCount": { "label": "Reviews", "format": "number" },
+          "installs": { "label": "Installs", "format": "text" },
+          "vulnerabilityScore": { "label": "Vulnerability /100", "format": "number" },
+          "topComplaint": { "label": "Sample 1-3★ Pain", "format": "text" },
+          "url": { "label": "Store Link", "format": "link" }
+        }
+      }
+    }
+  }
+}

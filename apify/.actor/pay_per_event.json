@@ -1,0 +1,14 @@
+[
+  {
+    "competitor-analyzed": {
+      "eventTitle": "Competitor app analyzed (pricing, IAP tiers & 1-3★ reviews)",
+      "eventDescription": "Charged once per unique iOS App Store or Google Play app enriched with live pricing, IAP data, vulnerability score, and 1-3★ reviews.",
+      "eventPriceUsd": 0.005
+    },
+    "battlecard-generated": {
+      "eventTitle": "Commercial Battlecard & Pain-Point Clustering Report",
+      "eventDescription": "Charged once when generating the cross-platform 0-100 Opportunity Score, clustered pain heatmap, pricing anchor, and Markdown battlecard.",
+      "eventPriceUsd": 0.04
+    }
+  }
+]

@@ -1,0 +1,68 @@
+{
+  "title": "Store Radar Dual-Store Competitor Intelligence Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "mode": {
+      "title": "Analysis Mode",
+      "type": "string",
+      "description": "Choose 'battlecard' for full 0-100 Opportunity Score + Markdown report + clustered 1-3★ pain points, 'compare' for multi-keyword deduplicated JSON matrix, or 'probe' for single-keyword fast lookup.",
+      "enum": ["battlecard", "compare", "probe"],
+      "enumTitles": [
+        "Commercial Battlecard (Full Report + Opportunity Score)",
+        "Multi-Keyword Competitor Matrix + Pain Clustering",
+        "Single-Keyword Fast Probe"
+      ],
+      "default": "battlecard",
+      "editor": "select"
+    },
+    "keywords": {
+      "title": "Search Keywords",
+      "type": "array",
+      "description": "1 to 5 niche keywords to probe across iOS App Store and/or Google Play (e.g. 'teleprompter', 'habit tracker', '提词器').",
+      "editor": "stringList",
+      "prefill": ["teleprompter", "video script prompter"],
+      "default": ["teleprompter"]
+    },
+    "platform": {
+      "title": "Target Store Platform",
+      "type": "string",
+      "description": "Query Apple App Store (iOS), Google Play (Android), or both side-by-side.",
+      "enum": ["both", "ios", "android"],
+      "enumTitles": ["Both (iOS App Store + Google Play)", "Apple App Store (iOS only)", "Google Play (Android only)"],
+      "default": "both",
+      "editor": "select"
+    },
+    "country": {
+      "title": "Country Storefront",
+      "type": "string",
+      "description": "2-letter ISO country code (e.g. us, gb, cn, jp, de, ca, au).",
+      "default": "us",
+      "prefill": "us",
+      "editor": "textfield"
+    },
+    "limitPerKeyword": {
+      "title": "Max Competitors Per Keyword (Per Store)",
+      "type": "integer",
+      "description": "How many top-ranked apps to analyze per keyword per platform (1–10).",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 5
+    },
+    "maxReviewsPerApp": {
+      "title": "Max 1–3★ Negative Reviews Per App",
+      "type": "integer",
+      "description": "How many 1–3★ complaints to fetch per competitor for pain clustering (1–15).",
+      "minimum": 1,
+      "maximum": 15,
+      "default": 6
+    },
+    "includeIap": {
+      "title": "Extract Live In-App Purchase (IAP) Tiers",
+      "type": "boolean",
+      "description": "Fetch live App Store IAP pricing tiers (weekly/monthly/yearly/lifetime) alongside Google Play IAP ranges.",
+      "default": true
+    }
+  },
+  "required": ["keywords"]
+}

@@ -1,0 +1,21 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Store Radar Output",
+  "properties": {
+    "competitors": {
+      "type": "string",
+      "title": "Analyzed Competitors & Pain Signals (Dataset)",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "battlecardMarkdown": {
+      "type": "string",
+      "title": "Commercial Battlecard Markdown",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/BATTLECARD.md"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Structured Executive Summary JSON",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT"
+    }
+  }
+}

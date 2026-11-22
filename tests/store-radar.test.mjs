@@ -276,3 +276,203 @@ test("CLI `probe --country cn --keywords ... --offline --json` runs directly", (
   assert.equal(parsed.country, "cn");
   assert.equal(parsed.competitorCount, 5);
 });
+
+test("Apple IAP parser extracts structured textPair tiers from serialized-server-data JSON", async () => {
+  const { parseAppleIapsFromHtml, summarizeIapTiers } = await import("../src/apple-iap.mjs");
+  const sampleHtml = `
+    <html><head></head><body>
+    <script id="serialized-server-data" type="application/json">${JSON.stringify({
+      data: [
+        {
+          shelves: [
+            {
+              items: [
+                {
+                  $kind: "Annotation",
+                  title: "In-App Purchases",
+                  items: [
+                    { $kind: "textPair", leadingText: "Weekly Pro Plan", trailingText: "$6.99" },
+                    { $kind: "textPair", leadingText: "Annual Pro Subscription", trailingText: "$59.99" },
+                    { $kind: "textPair", leadingText: "Lifetime Buyout", trailingText: "$19.99" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })}</script>
+    </body></html>
+  `;
+  const items = parseAppleIapsFromHtml(sampleHtml);
+  assert.equal(items.length, 3);
+  const summary = summarizeIapTiers(items);
+  assert.equal(summary.hasWeeklySub, true);
+  assert.equal(summary.hasYearlySub, true);
+  assert.equal(summary.hasLifetimeBuyout, true);
+  assert.equal(summary.priceRange, "$6.99 – $59.99");
+});
+
+test("Google Play HTML & oCPfdb RPC parsers extract installs, IAP range, and 1-3★ reviews", async () => {
+  const { parseGooglePlayAppHtml, parseGooglePlayReviewsRpc } = await import("../src/google-play.mjs");
+  const fakeHtml = `
+    <script type="application/ld+json">${JSON.stringify({
+      name: "PromptMaster Android",
+      description: "Floating teleprompter with monthly Pro plan.",
+      applicationCategory: "PRODUCTIVITY",
+      author: { name: "PromptLab" },
+      aggregateRating: { ratingValue: "3.85", ratingCount: "4200" },
+      offers: [{ price: "0", priceCurrency: "USD" }],
+    })}</script>
+    <div>["100,000+",100000,145000,"100K+"]</div>
+    <div>["$4.99 - $49.99 per item",[0]] Contains ads</div>
+  `;
+  const app = parseGooglePlayAppHtml("com.prompt.master", fakeHtml, "us");
+  assert.equal(app.platform, "android");
+  assert.equal(app.installs, "100K+");
+  assert.equal(app.iapRange, "$4.99 - $49.99 per item");
+  assert.equal(app.containsAds, true);
+  assert.equal(app.rating, 3.85);
+
+  const innerJson = JSON.stringify([
+    [
+      ["rev-1", ["Alice"], 1, null, "Overpriced auto-renew subscription and crashes constantly!", [1760000000, 0], 0, null, null, null, "2.3.1"],
+    ],
+  ]);
+  const rpcRaw = `)]}'\n\n${JSON.stringify([["wrb.fr", "oCPfdb", innerJson]])}`;
+  const revs = parseGooglePlayReviewsRpc(rpcRaw);
+  assert.equal(revs.length, 1);
+  assert.equal(revs[0].rating, 1);
+  assert.equal(revs[0].author, "Alice");
+  assert.equal(revs[0].version, "2.3.1");
+});
+
+test("Dual-store (platform='both') battlecard merges iOS + Google Play competitors and pain clusters", async () => {
+  const card = await generateBattlecard({
+    keywords: ["habit tracker", "daily routine"],
+    country: "us",
+    platform: "both",
+    offline: true,
+  });
+  assert.equal(card.matrix.platform, "both");
+  assert.ok(card.matrix.platformBreakdown.ios >= 5);
+  assert.ok(card.matrix.platformBreakdown.android >= 2);
+  assert.match(card.markdown, /iOS App Store \+ Google Play/);
+  assert.match(card.markdown, /\| Android \|/);
+  assert.match(card.markdown, /\| iOS \|/);
+  assert.ok(card.agentSummary.topPainClusters.length >= 2);
+});
+
+test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe, OPC1/Creem auth & webhook HMAC", async () => {
+  const workerMod = await import("../worker/index.mjs");
+  const worker = workerMod.default;
+  const { spkiB64, signToken } = createTestKeyPairAndSigner();
+  const validOpc1 = signToken({
+    v: 1,
+    p: "store-radar-mcp",
+    e: "pro@example.com",
+    plan: "lifetime",
+    iat: Math.floor(Date.now() / 1000),
+    exp: 0,
+  });
+
+  // 1. Health check
+  const healthRes = await worker.fetch(new Request("https://radar.example.workers.dev/health"), {});
+  assert.equal(healthRes.status, 200);
+  const healthJson = await healthRes.json();
+  assert.equal(healthJson.version, "2.0.0");
+
+  // 2. MCP tools/list includes 2026 safety annotations
+  const listReq = new Request("https://radar.example.workers.dev/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+  });
+  const listJson = await (await worker.fetch(listReq, {})).json();
+  assert.equal(listJson.result.tools.length, 3);
+  assert.equal(listJson.result.tools[0].annotations.readOnlyHint, true);
+  assert.equal(listJson.result.tools[0].annotations.destructiveHint, false);
+
+  // 3. Free MCP tool `probe_dual_store` works without key
+  const probeReq = new Request("https://radar.example.workers.dev/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "probe_dual_store",
+        arguments: { keyword: "habit tracker", country: "us", platform: "both", use_fixture: true },
+      },
+    }),
+  });
+  const probeJson = await (await worker.fetch(probeReq, {})).json();
+  assert.equal(probeJson.result.isError, false);
+  const probeData = JSON.parse(probeJson.result.content[0].text);
+  assert.ok(probeData.platformBreakdown.ios > 0 && probeData.platformBreakdown.android > 0);
+
+  // 4. Pro MCP tool `generate_commercial_battlecard` rejects without license
+  const gatedReq = new Request("https://radar.example.workers.dev/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "generate_commercial_battlecard",
+        arguments: { keywords: ["habit tracker"], platform: "both", use_fixture: true },
+      },
+    }),
+  });
+  const gatedJson = await (await worker.fetch(gatedReq, {})).json();
+  assert.equal(gatedJson.result.isError, true);
+  assert.match(gatedJson.result.content[0].text, /Pro License Required/);
+
+  // 5. Pro MCP tool succeeds with Authorization Bearer OPC1 token
+  const proReq = new Request("https://radar.example.workers.dev/mcp", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${validOpc1}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: {
+        name: "generate_commercial_battlecard",
+        arguments: { keywords: ["habit tracker"], platform: "both", use_fixture: true },
+      },
+    }),
+  });
+  const proJson = await (
+    await worker.fetch(proReq, { STORE_RADAR_PUBLIC_KEY_SPKI: spkiB64 })
+  ).json();
+  assert.equal(proJson.result.isError, false);
+  assert.match(proJson.result.content[0].text, /Store Radar Commercial Battlecard/);
+
+  // 6. Creem webhook HMAC-SHA256 verification
+  const secret = "whsec_test_secret_123";
+  const rawPayload = JSON.stringify({ id: "evt_1", eventType: "checkout.completed" });
+  const validSig = crypto.createHmac("sha256", secret).update(rawPayload).digest("hex");
+  const okHook = await worker.fetch(
+    new Request("https://radar.example.workers.dev/webhooks/creem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "creem-signature": validSig },
+      body: rawPayload,
+    }),
+    { CREEM_WEBHOOK_SECRET: secret },
+  );
+  assert.equal(okHook.status, 200);
+  const badHook = await worker.fetch(
+    new Request("https://radar.example.workers.dev/webhooks/creem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "creem-signature": "deadbeef" },
+      body: rawPayload,
+    }),
+    { CREEM_WEBHOOK_SECRET: secret },
+  );
+  assert.equal(badHook.status, 401);
+});

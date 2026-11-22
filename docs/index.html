@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Store Radar MCP — App Store 竞品定价与 1–3★ 差评痛点聚类 MCP Server</title>
-  <meta name="description" content="Zero-dependency MCP Server & CLI for Cursor, Claude Code, and Antigravity. Mine Apple App Store competitor pricing, cluster 1-3 star negative reviews, and generate Markdown commercial battlecards." />
+  <title>Store Radar Pro v2.0 — App Store &amp; Google Play 竞品 IAP 定价与 1–3★ 差评痛点雷达 (MCP + Apify)</title>
+  <meta name="description" content="Zero-dependency Dual-Store (Apple App Store + Google Play) MCP Server, Remote HTTP Worker &amp; Apify Actor. Extracts live IAP tiers, installs &amp; 1-3 star negative reviews into Markdown commercial battlecards." />
   <link rel="canonical" href="https://a3152557994-ship-it.github.io/store-radar-mcp/" />
   <script type="application/ld+json">
   {
@@ -332,10 +332,11 @@
       <div class="brand">
         <span class="radar-dot"></span>
         <span>store-radar-mcp</span>
-        <span style="font-size:0.76rem;color:var(--muted);font-weight:500;">v1.0 · Node ≥20</span>
+        <span style="font-size:0.76rem;color:var(--muted);font-weight:500;">v2.0 · iOS + Android · Remote MCP &amp; Apify</span>
       </div>
       <div class="nav-actions">
         <button class="btn" id="langToggle" type="button">EN / 中文</button>
+        <a class="btn" href="https://store-radar-mcp.a3152557994.workers.dev/health" target="_blank" rel="noopener">Live API</a>
         <a class="btn" href="https://github.com/a3152557994-ship-it/store-radar-mcp" target="_blank" rel="noopener">GitHub</a>
         <button class="btn btn-primary" type="button" onclick="openBuyModal()" data-i18n="nav_buy">解锁 Pro ($19 / ¥68)</button>
       </div>
@@ -344,10 +345,10 @@
 
   <main class="container">
     <section class="hero">
-      <div class="badge" data-i18n="hero_badge">面向 Cursor · Claude Code · Antigravity 独立开发者的选品雷达</div>
-      <h1 data-i18n="hero_title">别再盲目写代码：30 秒扒光 App Store 竞品定价与 1–3★ 差评痛点</h1>
+      <div class="badge" data-i18n="hero_badge">v2.0 双端升级 · 远程免安装 MCP Worker · Apify Store Actor · Cursor / Claude / Antigravity</div>
+      <h1 data-i18n="hero_title">别再盲目写代码：30 秒扒光 App Store &amp; Google Play 竞品内购与 1–3★ 差评痛点</h1>
       <p class="subtitle" data-i18n="hero_sub">
-        零第三方重依赖标准 MCP Server + CLI。实时拉取 Apple iTunes Search 与差评 RSS，自动做多关键词去重、订阅刺客痛点聚类，直接输出可立项的 Markdown 商业作战卡。
+        零重依赖双端选品引擎：同时抓取 Apple App Store（含真实 IAP 内购档位）与 Google Play（含安装量区间与 1–3★ 差评），支持远程 Streamable HTTP MCP 免安装直连、本地 npx stdio 与 Apify 云端按次调用。
       </p>
       <div class="hero-ctas">
         <button class="btn btn-primary" type="button" onclick="copyMcpConfig()" data-i18n="cta_copy_mcp">📋 一键复制 mcp.json 配置</button>
@@ -362,7 +363,8 @@
         <div class="card-header">
           <div class="card-title" data-i18n="mcp_card_title">1. 一键接入 AI 编程 IDE (`mcp.json`)</div>
           <div class="tabs" id="ideTabs">
-            <button class="tab active" data-ide="cursor" type="button">Cursor / Claude</button>
+            <button class="tab active" data-ide="remote" type="button">Remote HTTP MCP</button>
+            <button class="tab" data-ide="cursor" type="button">Cursor / Claude (stdio)</button>
             <button class="tab" data-ide="antigravity" type="button">Antigravity</button>
             <button class="tab" data-ide="cli" type="button">Direct CLI</button>
           </div>
@@ -511,16 +513,16 @@
     const PRODUCT_SLUG = "store-radar-mcp";
 
     let currentLang = "zh";
-    let currentIde = "cursor";
+    let currentIde = "remote";
     let currentNiche = "cn_prompter";
     let verifiedToken = localStorage.getItem("store_radar_opc1_key") || "";
 
     const I18N = {
       zh: {
         nav_buy: "解锁 Pro ($19 / ¥68)",
-        hero_badge: "面向 Cursor · Claude Code · Antigravity 独立开发者的选品雷达",
-        hero_title: "别再盲目写代码：30 秒扒光 App Store 竞品定价与 1–3★ 差评痛点",
-        hero_sub: "零第三方重依赖标准 MCP Server + CLI。实时拉取 Apple iTunes Search 与差评 RSS，自动做多关键词去重、订阅刺客痛点聚类，直接输出可立项的 Markdown 商业作战卡。",
+        hero_badge: "v2.0 双端升级 · 远程免安装 MCP Worker · Apify Store Actor · Cursor / Claude / Antigravity",
+        hero_title: "别再盲目写代码：30 秒扒光 App Store & Google Play 竞品内购与 1–3★ 差评痛点",
+        hero_sub: "零重依赖双端选品引擎：同时抓取 Apple App Store（含真实 IAP 内购档位）与 Google Play（含安装量区间与 1–3★ 差评），支持远程 Streamable HTTP MCP 免安装直连、本地 npx stdio 与 Apify 云端按次调用。",
         cta_copy_mcp: "📋 一键复制 mcp.json 配置",
         cta_buy_pro: "⚡ 买断终身 Pro 激活码 ($19 / ¥68)",
         cta_verify: "🔑 已有 OPC1. 激活码？在线验签",
@@ -546,9 +548,9 @@
       },
       en: {
         nav_buy: "Unlock Pro ($19 / ¥68)",
-        hero_badge: "App Store Niche Intelligence for Cursor · Claude Code · Antigravity",
-        hero_title: "Validate Profitable App Store Niches from 1–3★ Competitor Pain Points",
-        hero_sub: "Zero-dependency MCP Server & CLI. Query live Apple iTunes Search + Customer Reviews RSS, deduplicate multi-keyword matrices, and generate Markdown Commercial Battlecards.",
+        hero_badge: "v2.0 Dual-Store · Remote HTTP MCP Worker · Apify Store Actor · Cursor & Claude",
+        hero_title: "Validate Profitable App Store & Google Play Niches from Live IAP & 1–3★ Pain Points",
+        hero_sub: "Zero-dependency Dual-Store intelligence engine. Extracts live Apple IAP tiers, Google Play installs & 1–3★ negative reviews via Remote HTTP MCP, local npx stdio, or Apify Actor.",
         cta_copy_mcp: "📋 Copy mcp.json Config",
         cta_buy_pro: "⚡ Lifetime Pro Buyout ($19 / ¥68)",
         cta_verify: "🔑 Verify OPC1. License Key",
@@ -618,6 +620,16 @@
     function renderMcpSnippet() {
       const keyPlaceholder = verifiedToken || "YOUR_OPC1_LICENSE_KEY_OPTIONAL";
       const snippets = {
+        remote: JSON.stringify({
+          mcpServers: {
+            "store-radar-remote": {
+              url: "https://store-radar-mcp.a3152557994.workers.dev/mcp",
+              headers: {
+                "X-License-Key": keyPlaceholder
+              }
+            }
+          }
+        }, null, 2),
         cursor: JSON.stringify({
           mcpServers: {
             "store-radar": {
@@ -636,7 +648,7 @@
             }
           }
         }, null, 2),
-        cli: `# Free Competitor & 1-3★ Review Probe\nnpx github:a3152557994-ship-it/store-radar-mcp probe --country cn --keywords "提词器"\n\n# Pro Multi-Keyword Commercial Battlecard\nnpx github:a3152557994-ship-it/store-radar-mcp battlecard --country us --keywords "habit tracker,daily routine" --license "${keyPlaceholder}"`
+        cli: `# Free Dual-Store (App Store + Google Play) Probe\nnpx github:a3152557994-ship-it/store-radar-mcp probe --platform both --country us --keywords "habit tracker"\n\n# Pro Dual-Store Multi-Keyword Commercial Battlecard\nnpx github:a3152557994-ship-it/store-radar-mcp battlecard --platform both --country us --keywords "habit tracker,daily routine" --license "${keyPlaceholder}"`
       };
       document.getElementById("mcpCodeBlock").textContent = snippets[currentIde];
     }

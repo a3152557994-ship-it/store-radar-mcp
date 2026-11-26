@@ -1,5 +1,5 @@
 /**
- * Store Radar Pro v2.0 — Cloudflare Worker Remote MCP Server (Streamable HTTP) + REST API + Creem Billing.
+ * Store Radar Pro v2.1 — Cloudflare Worker Remote MCP Server (Streamable HTTP) + REST API + Creem Ed25519 Auto-License.
  *
  * Endpoints:
  *   GET  /                    -> Service discovery & quick-connect snippets
@@ -7,23 +7,33 @@
  *   GET  /openapi.json        -> OpenAPI 3.1 schema for AI agents & connectors
  *   POST /mcp                 -> Standard MCP Streamable HTTP JSON-RPC 2.0 endpoint
  *   GET  /mcp                 -> MCP discovery descriptor
- *   POST /api/v1/probe        -> Free dual-store competitor probe (rate-limited)
+ *   POST /api/v1/probe        -> Free dual-store competitor probe (capped at top 3 summaries without Pro key)
  *   POST /api/v1/compare      -> Pro dual-store matrix + pain clustering
  *   POST /api/v1/battlecard   -> Pro dual-store Markdown Commercial Battlecard
- *   POST /webhooks/creem      -> Verified Creem HMAC-SHA256 webhook receiver
+ *   POST /webhooks/creem      -> Verified Creem HMAC-SHA256 webhook receiver -> mints & stores Ed25519 OPC1. license
+ *   GET  /checkout/license    -> Post-checkout license retrieval (?checkout_id=... or ?order_id=...)
  */
 
 import { probeKeyword, compareMatrix, generateBattlecard } from "../src/radar.mjs";
-import { verifyProEntitlement, verifyCreemWebhookSignature, PRODUCT_SLUG } from "../src/license-web.mjs";
+import {
+  verifyProEntitlement,
+  verifyCreemWebhookSignature,
+  mintOpc1LicenseWeb,
+  PRODUCT_SLUG,
+} from "../src/license-web.mjs";
 
 const SERVER_NAME = "store-radar-mcp";
 const SERVER_VERSION = "2.0.0";
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
+const FREE_PROBE_SUMMARY_LIMIT = 3;
+
+// In-isolate fallback map used alongside Cloudflare KV (`env.LICENSE_KV`) and Cache API
+const ISSUED_LICENSES_MEM = new Map();
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-License-Key, Mcp-Session-Id",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-License-Key, Mcp-Session-Id, creem-signature",
 };
 
 const READ_ONLY_ANNOTATIONS = {
@@ -37,7 +47,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "probe_dual_store",
     description:
-      "[FREE] Live dual-store probe across Apple App Store (with real In-App Purchase tiers) and Google Play Store (with installs, IAP ranges & 1-3★ reviews) for a single keyword. Best for quick app market validation.",
+      "[FREE] Live dual-store quick probe across Apple App Store and Google Play Store for a single keyword (free tier returns top 3 competitor summaries; pass Pro key for full unredacted feed).",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -45,8 +55,9 @@ export const REMOTE_MCP_TOOLS = [
         keyword: { type: "string", description: "Search keyword, e.g. 'teleprompter' or 'habit tracker'" },
         country: { type: "string", description: "2-letter storefront code (us, cn, gb, jp, de)", default: "us" },
         platform: { type: "string", enum: ["both", "ios", "android"], default: "both" },
-        limit: { type: "number", description: "Top apps per store (1-6)", default: 4 },
+        limit: { type: "number", description: "Top apps per store (free tier capped at 3 total summaries)", default: 3 },
         include_iap: { type: "boolean", description: "Fetch live Apple IAP pricing tiers", default: true },
+        license_key: { type: "string", description: "Optional OPC1. or Creem Pro license key to lift 3-item summary cap" },
         use_fixture: { type: "boolean", description: "Use deterministic offline demo data", default: false },
       },
       required: ["keyword"],
@@ -115,16 +126,143 @@ function extractRequestLicenseKey(request, bodyArgs = {}) {
   return "";
 }
 
+function selectBalancedTopItems(competitors = [], maxItems = FREE_PROBE_SUMMARY_LIMIT) {
+  if (competitors.length <= maxItems) return competitors;
+  const ios = competitors.filter((c) => c.platform === "ios");
+  const android = competitors.filter((c) => c.platform === "android");
+  if (ios.length > 0 && android.length > 0) {
+    const picked = [];
+    let i = 0;
+    let a = 0;
+    while (picked.length < maxItems && (i < ios.length || a < android.length)) {
+      if (i < ios.length && picked.length < maxItems) picked.push(ios[i++]);
+      if (a < android.length && picked.length < maxItems) picked.push(android[a++]);
+    }
+    return picked;
+  }
+  return competitors.slice(0, maxItems);
+}
+
+/**
+ * Cap unauthenticated `probe_dual_store` responses to top 3 concise competitor summaries
+ * so scrapers cannot abuse the free probe endpoint to reconstruct full Pro battlecards.
+ */
+function formatFreeProbeSummary(rawProbe, env = {}) {
+  const all = Array.isArray(rawProbe?.competitors) ? rawProbe.competitors : [];
+  const selected = selectBalancedTopItems(all, FREE_PROBE_SUMMARY_LIMIT);
+  const summarized = selected.map((c) => {
+    const firstNeg = Array.isArray(c.negativeReviews) && c.negativeReviews[0] ? c.negativeReviews[0] : null;
+    return {
+      platform: c.platform,
+      storeId: c.storeId,
+      name: c.name,
+      developer: c.developer,
+      formattedPrice: c.formattedPrice,
+      monetizationModel: c.monetizationModel,
+      iapRange: c.iapRange || null,
+      rating: c.rating,
+      ratingCount: c.ratingCount,
+      installs: c.installs || null,
+      vulnerabilityScore: c.vulnerabilityScore,
+      sampleNegativeExcerpt: firstNeg
+        ? `${firstNeg.rating}★ ${String(firstNeg.title || firstNeg.content || "").slice(0, 120)}`
+        : null,
+      url: c.url,
+    };
+  });
+
+  const iosCount = summarized.filter((a) => a.platform === "ios").length;
+  const androidCount = summarized.filter((a) => a.platform === "android").length;
+  const truncatedCount = Math.max(0, all.length - summarized.length);
+  const checkoutUrl = env.CREEM_CHECKOUT_URL || "https://a3152557994-ship-it.github.io/store-radar-mcp/";
+
+  return {
+    keyword: rawProbe.keyword,
+    country: rawProbe.country,
+    platform: rawProbe.platform,
+    mode: rawProbe.mode,
+    tier: "free_summary",
+    freeSummaryLimit: FREE_PROBE_SUMMARY_LIMIT,
+    competitorCount: summarized.length,
+    totalDiscovered: all.length,
+    truncatedCount,
+    platformBreakdown: { ios: iosCount, android: androidCount },
+    ...(rawProbe.warnings ? { warnings: rawProbe.warnings } : {}),
+    competitors: summarized,
+    upgradeHint:
+      truncatedCount > 0
+        ? `Free probe returns top ${FREE_PROBE_SUMMARY_LIMIT} summaries (${truncatedCount} more competitors & full 1-3★ review clusters hidden). Unlock Pro ($19 / ¥68 buyout or ¥39 / $14.99 OPC All-Access): ${checkoutUrl}`
+        : `Pass an OPC1. Pro key to unlock multi-keyword compare_dual_store_matrix & generate_commercial_battlecard (${checkoutUrl}).`,
+  };
+}
+
 function buildRemotePaywallText(toolName, status, env = {}) {
   const checkoutUrl = env.CREEM_CHECKOUT_URL || "https://a3152557994-ship-it.github.io/store-radar-mcp/";
   return [
     `🔒 Pro License Required for \`${toolName}\` (${status.reason})`,
     "",
-    "Free tier includes `probe_dual_store` across iOS App Store + Google Play.",
-    "Upgrade to Pro ($9/mo or $19 lifetime via Creem — instant license key delivery):",
+    "Free tier includes `probe_dual_store` (top 3 competitor summaries across iOS App Store + Google Play).",
+    "Upgrade to Pro ($19 / ¥68 lifetime buyout or ¥39 / $14.99 OPC All-Access — instant Ed25519 OPC1. key delivery):",
     `- Checkout: ${checkoutUrl}`,
     "- Pass your key via `Authorization: Bearer <KEY>` header or `license_key` parameter.",
   ].join("\n");
+}
+
+function resolveCreemPlan(obj = {}, eventType = "") {
+  const text = `${obj.product?.name || ""} ${obj.plan || ""} ${obj.billing_period || ""} ${eventType}`.toLowerCase();
+  if (/month|月/.test(text)) return "monthly";
+  if (/annual|year|年/.test(text)) return "annual";
+  return "lifetime";
+}
+
+async function getStoredLicenseRecord(env, keys = []) {
+  const validKeys = keys.map((k) => String(k || "").trim()).filter(Boolean);
+  for (const k of validKeys) {
+    const kvKey = `order:${k}`;
+    if (env?.LICENSE_KV && typeof env.LICENSE_KV.get === "function") {
+      try {
+        const raw = await env.LICENSE_KV.get(kvKey);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+    }
+    if (ISSUED_LICENSES_MEM.has(kvKey)) {
+      return ISSUED_LICENSES_MEM.get(kvKey);
+    }
+    if (globalThis.caches?.default) {
+      try {
+        const hit = await globalThis.caches.default.match(
+          new Request(`https://license-vault.store-radar.internal/v1/${encodeURIComponent(k)}`),
+        );
+        if (hit) return await hit.json();
+      } catch {}
+    }
+  }
+  return null;
+}
+
+async function saveIssuedLicenseRecord(env, keys = [], record) {
+  const validKeys = [...new Set(keys.map((k) => String(k || "").trim()).filter(Boolean))];
+  const serialized = JSON.stringify(record);
+  for (const k of validKeys) {
+    const kvKey = `order:${k}`;
+    ISSUED_LICENSES_MEM.set(kvKey, record);
+    if (env?.LICENSE_KV && typeof env.LICENSE_KV.put === "function") {
+      try {
+        await env.LICENSE_KV.put(kvKey, serialized, { expirationTtl: 365 * 86400 });
+      } catch {}
+    }
+    if (globalThis.caches?.default) {
+      try {
+        await globalThis.caches.default.put(
+          new Request(`https://license-vault.store-radar.internal/v1/${encodeURIComponent(k)}`),
+          new Response(serialized, {
+            headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=604800" },
+          }),
+        );
+      } catch {}
+    }
+  }
+  return record;
 }
 
 function buildOpenApiSchema(origin) {
@@ -141,7 +279,7 @@ function buildOpenApiSchema(origin) {
       "/api/v1/probe": {
         post: {
           operationId: "probeDualStore",
-          summary: "[FREE] Probe top iOS & Google Play competitors + 1-3★ reviews for one keyword",
+          summary: "[FREE] Probe top 3 iOS & Google Play competitor summaries for one keyword",
           requestBody: {
             required: true,
             content: {
@@ -150,7 +288,7 @@ function buildOpenApiSchema(origin) {
               },
             },
           },
-          responses: { "200": { description: "Structured competitor probe result" } },
+          responses: { "200": { description: "Structured competitor probe summary" } },
         },
       },
       "/api/v1/battlecard": {
@@ -168,6 +306,17 @@ function buildOpenApiSchema(origin) {
           responses: { "200": { description: "Markdown battlecard + structured summary" } },
         },
       },
+      "/checkout/license": {
+        get: {
+          operationId: "claimCheckoutLicense",
+          summary: "Query issued OPC1. Ed25519 license key by Creem checkout_id or order_id",
+          parameters: [
+            { name: "checkout_id", in: "query", required: false, schema: { type: "string" } },
+            { name: "order_id", in: "query", required: false, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Issued OPC1. license record" } },
+        },
+      },
     },
   };
 }
@@ -181,7 +330,7 @@ export async function handleRemoteMcpRpc(msg, request, env = {}) {
     };
   }
   if (!("id" in msg)) {
-    return null; // Notification
+    return null;
   }
 
   const { id, method, params = {} } = msg;
@@ -209,19 +358,35 @@ export async function handleRemoteMcpRpc(msg, request, env = {}) {
       const args = params?.arguments || {};
 
       if (name === "probe_dual_store" || name === "probe_keyword") {
-        const res = await probeKeyword({
+        const candidateKey = extractRequestLicenseKey(request, args);
+        const proStatus = candidateKey
+          ? await verifyProEntitlement(candidateKey, {
+              expectedProduct: PRODUCT_SLUG,
+              publicSpkiBase64: env.STORE_RADAR_PUBLIC_KEY_SPKI,
+              creemApiKey: env.CREEM_API_KEY,
+              creemBaseUrl: env.CREEM_API_BASE_URL,
+            })
+          : { active: false };
+
+        const perStoreLimit = proStatus.active
+          ? Math.min(Number(args.limit || 4), 6)
+          : Math.min(Number(args.limit || 3), 3);
+
+        const rawRes = await probeKeyword({
           keyword: args.keyword,
           country: args.country || "us",
           platform: args.platform || "both",
-          limit: Math.min(Number(args.limit || 4), 6),
+          limit: perStoreLimit,
           includeIap: args.include_iap !== false,
           use_fixture: Boolean(args.use_fixture),
         });
+
+        const payloadOut = proStatus.active ? rawRes : formatFreeProbeSummary(rawRes, env);
         return {
           jsonrpc: "2.0",
           id,
           result: {
-            content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+            content: [{ type: "text", text: JSON.stringify(payloadOut, null, 2) }],
             isError: false,
           },
         };
@@ -333,6 +498,8 @@ export default {
           probe: `${origin}/api/v1/probe`,
           compare: `${origin}/api/v1/compare`,
           battlecard: `${origin}/api/v1/battlecard`,
+          checkoutLicense: `${origin}/checkout/license?checkout_id={CHECKOUT_ID}`,
+          creemWebhook: `${origin}/webhooks/creem`,
         },
         docs: "https://a3152557994-ship-it.github.io/store-radar-mcp/",
       });
@@ -379,15 +546,26 @@ export default {
     if (request.method === "POST" && pathname === "/api/v1/probe") {
       try {
         const body = await request.json();
-        const result = await probeKeyword({
+        const key = extractRequestLicenseKey(request, body);
+        const proStatus = key
+          ? await verifyProEntitlement(key, {
+              expectedProduct: PRODUCT_SLUG,
+              publicSpkiBase64: env.STORE_RADAR_PUBLIC_KEY_SPKI,
+              creemApiKey: env.CREEM_API_KEY,
+              creemBaseUrl: env.CREEM_API_BASE_URL,
+            })
+          : { active: false };
+
+        const rawResult = await probeKeyword({
           keyword: body.keyword,
           country: body.country || "us",
           platform: body.platform || "both",
-          limit: Math.min(Number(body.limit || 4), 6),
+          limit: proStatus.active ? Math.min(Number(body.limit || 4), 6) : Math.min(Number(body.limit || 3), 3),
           includeIap: body.include_iap !== false,
           use_fixture: Boolean(body.use_fixture),
         });
-        return jsonResponse({ ok: true, data: result });
+        const data = proStatus.active ? rawResult : formatFreeProbeSummary(rawResult, env);
+        return jsonResponse({ ok: true, tier: proStatus.active ? "pro" : "free_summary", data });
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || String(err) }, 400);
       }
@@ -430,6 +608,7 @@ export default {
       }
     }
 
+    // Verified Creem Webhook -> Mint & Persist Official Ed25519 `OPC1.` License Key
     if (request.method === "POST" && pathname === "/webhooks/creem") {
       const rawText = await request.text();
       const sig = request.headers.get("creem-signature") || "";
@@ -443,12 +622,156 @@ export default {
       } catch {
         return jsonResponse({ ok: false, error: "INVALID_JSON" }, 400);
       }
+
+      const eventType = String(event.eventType || event.type || "unknown");
+      const obj = event.object || event.data || {};
+      const isPaidEvent =
+        eventType === "checkout.completed" ||
+        eventType === "subscription.paid" ||
+        eventType === "order.paid";
+
+      if (isPaidEvent) {
+        const checkoutId = String(obj.id || obj.checkout_id || event.checkout_id || "").trim();
+        const orderId = String(obj.order?.id || obj.order_id || event.order_id || "").trim();
+        const orderKeys = [checkoutId, orderId].filter(Boolean);
+        const privatePem = env.LICENSE_ED25519_PRIVATE_PEM || env.STORE_RADAR_PRIVATE_KEY_PEM || "";
+
+        if (orderKeys.length > 0) {
+          const existing = await getStoredLicenseRecord(env, orderKeys);
+          if (existing) {
+            return jsonResponse({
+              ok: true,
+              received: true,
+              alreadyIssued: true,
+              eventType,
+              checkout_id: existing.checkout_id,
+              order_id: existing.order_id,
+              plan: existing.plan,
+              license_key: existing.license_key,
+            });
+          }
+
+          if (privatePem) {
+            const email = String(obj.customer?.email || obj.customer_email || "buyer@creem.io").trim();
+            const plan = resolveCreemPlan(obj, eventType);
+            const minted = await mintOpc1LicenseWeb(
+              {
+                product: PRODUCT_SLUG,
+                email,
+                plan,
+                orderRef: orderId || checkoutId,
+              },
+              privatePem,
+            );
+            if (minted?.token) {
+              const record = {
+                ok: true,
+                found: true,
+                product: PRODUCT_SLUG,
+                checkout_id: checkoutId || null,
+                order_id: orderId || null,
+                plan,
+                email,
+                license_key: minted.token,
+                issued_at: new Date().toISOString(),
+              };
+              await saveIssuedLicenseRecord(env, orderKeys, record);
+              return jsonResponse({
+                ok: true,
+                received: true,
+                issued: true,
+                eventType,
+                checkout_id: record.checkout_id,
+                order_id: record.order_id,
+                plan: record.plan,
+                license_key: record.license_key,
+              });
+            }
+          }
+        }
+      }
+
       return jsonResponse({
         ok: true,
         received: true,
-        eventType: event.eventType || event.type || "unknown",
+        issued: false,
+        eventType,
         id: event.id || null,
       });
+    }
+
+    // Post-Payment License Retrieval Endpoint: GET /checkout/license?checkout_id=...
+    if (request.method === "GET" && pathname === "/checkout/license") {
+      const checkoutId = (url.searchParams.get("checkout_id") || "").trim();
+      const orderId = (url.searchParams.get("order_id") || "").trim();
+      if (!checkoutId && !orderId) {
+        return jsonResponse(
+          { ok: false, error: "MISSING_CHECKOUT_ID", message: "Provide ?checkout_id=... or ?order_id=..." },
+          400,
+          { "Cache-Control": "no-store" },
+        );
+      }
+
+      let record = await getStoredLicenseRecord(env, [checkoutId, orderId]);
+
+      // Live Creem API fallback if buyer queries slightly before webhook delivery
+      const privatePem = env.LICENSE_ED25519_PRIVATE_PEM || env.STORE_RADAR_PRIVATE_KEY_PEM || "";
+      if (!record && checkoutId && env.CREEM_API_KEY && privatePem) {
+        try {
+          const apiBase = String(env.CREEM_API_BASE_URL || "https://api.creem.io/v1").replace(/\/+$/, "");
+          const fetcher = env.CREEM_FETCHER || globalThis.fetch;
+          const r = await fetcher(`${apiBase}/checkouts?checkout_id=${encodeURIComponent(checkoutId)}`, {
+            headers: { "x-api-key": env.CREEM_API_KEY },
+            signal: AbortSignal.timeout(6000),
+          });
+          if (r.ok) {
+            const cData = await r.json();
+            if (cData.status === "completed" || cData.order?.status === "paid") {
+              const resolvedOrderId = String(cData.order?.id || orderId || "").trim();
+              const email = String(cData.customer?.email || "buyer@creem.io").trim();
+              const plan = resolveCreemPlan(cData, "checkout.completed");
+              const minted = await mintOpc1LicenseWeb(
+                {
+                  product: PRODUCT_SLUG,
+                  email,
+                  plan,
+                  orderRef: resolvedOrderId || checkoutId,
+                },
+                privatePem,
+              );
+              if (minted?.token) {
+                record = await saveIssuedLicenseRecord(env, [checkoutId, resolvedOrderId], {
+                  ok: true,
+                  found: true,
+                  product: PRODUCT_SLUG,
+                  checkout_id: checkoutId,
+                  order_id: resolvedOrderId || null,
+                  plan,
+                  email,
+                  license_key: minted.token,
+                  issued_at: new Date().toISOString(),
+                });
+              }
+            }
+          }
+        } catch {}
+      }
+
+      if (!record) {
+        return jsonResponse(
+          {
+            ok: false,
+            found: false,
+            status: "pending_or_not_found",
+            checkout_id: checkoutId || null,
+            order_id: orderId || null,
+          },
+          404,
+          { "Cache-Control": "no-store" },
+        );
+      }
+
+      return jsonResponse(record, 200, { "Cache-Control": "no-store" });
     }
 
     return jsonResponse({ ok: false, error: "Not Found" }, 404);

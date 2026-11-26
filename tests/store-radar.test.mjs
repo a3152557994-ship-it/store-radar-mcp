@@ -393,7 +393,7 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   assert.equal(listJson.result.tools[0].annotations.readOnlyHint, true);
   assert.equal(listJson.result.tools[0].annotations.destructiveHint, false);
 
-  // 3. Free MCP tool `probe_dual_store` works without key
+  // 3. Free MCP tool `probe_dual_store` works without key AND caps output to <= 3 competitor summaries
   const probeReq = new Request("https://radar.example.workers.dev/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -403,13 +403,17 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
       method: "tools/call",
       params: {
         name: "probe_dual_store",
-        arguments: { keyword: "habit tracker", country: "us", platform: "both", use_fixture: true },
+        arguments: { keyword: "habit tracker", country: "us", platform: "both", limit: 6, use_fixture: true },
       },
     }),
   });
   const probeJson = await (await worker.fetch(probeReq, {})).json();
   assert.equal(probeJson.result.isError, false);
   const probeData = JSON.parse(probeJson.result.content[0].text);
+  assert.equal(probeData.tier, "free_summary");
+  assert.ok(probeData.competitors.length <= 3, "Free probe_dual_store must cap returned competitors to <= 3");
+  assert.ok(probeData.truncatedCount > 0);
+  assert.equal("negativeReviews" in probeData.competitors[0], false, "Free summary should not dump raw negativeReviews arrays");
   assert.ok(probeData.platformBreakdown.ios > 0 && probeData.platformBreakdown.android > 0);
 
   // 4. Pro MCP tool `generate_commercial_battlecard` rejects without license
@@ -453,26 +457,68 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   assert.equal(proJson.result.isError, false);
   assert.match(proJson.result.content[0].text, /Store Radar Commercial Battlecard/);
 
-  // 6. Creem webhook HMAC-SHA256 verification
+  // 6. Creem webhook HMAC-SHA256 verification + real WebCrypto Ed25519 OPC1. issuance + /checkout/license lookup
   const secret = "whsec_test_secret_123";
-  const rawPayload = JSON.stringify({ id: "evt_1", eventType: "checkout.completed" });
+  const { publicKey: whPub, privateKey: whPriv } = crypto.generateKeyPairSync("ed25519");
+  const whSpkiB64 = whPub.export({ format: "der", type: "spki" }).toString("base64");
+  const whPrivPem = whPriv.export({ format: "pem", type: "pkcs8" }).toString();
+
+  const rawPayload = JSON.stringify({
+    id: "evt_creem_1001",
+    eventType: "checkout.completed",
+    object: {
+      id: "chk_live_abc123",
+      order: { id: "ord_live_999" },
+      product: { name: "Store Radar Pro Lifetime" },
+      customer: { email: "buyer@indie.dev" },
+    },
+  });
   const validSig = crypto.createHmac("sha256", secret).update(rawPayload).digest("hex");
+  const workerEnv = {
+    CREEM_WEBHOOK_SECRET: secret,
+    LICENSE_ED25519_PRIVATE_PEM: whPrivPem,
+    STORE_RADAR_PUBLIC_KEY_SPKI: whSpkiB64,
+  };
+
   const okHook = await worker.fetch(
     new Request("https://radar.example.workers.dev/webhooks/creem", {
       method: "POST",
       headers: { "Content-Type": "application/json", "creem-signature": validSig },
       body: rawPayload,
     }),
-    { CREEM_WEBHOOK_SECRET: secret },
+    workerEnv,
   );
   assert.equal(okHook.status, 200);
+  const hookJson = await okHook.json();
+  assert.equal(hookJson.issued, true);
+  assert.match(hookJson.license_key, /^OPC1\./);
+  assert.equal(verifyLicense(hookJson.license_key, "store-radar-mcp", whSpkiB64).valid, true);
+
+  // Query /checkout/license?checkout_id=chk_live_abc123 returns the exact minted OPC1. key
+  const claimRes = await worker.fetch(
+    new Request("https://radar.example.workers.dev/checkout/license?checkout_id=chk_live_abc123"),
+    workerEnv,
+  );
+  assert.equal(claimRes.status, 200);
+  const claimJson = await claimRes.json();
+  assert.equal(claimJson.found, true);
+  assert.equal(claimJson.license_key, hookJson.license_key);
+  assert.equal(claimJson.email, "buyer@indie.dev");
+
+  // Unknown checkout_id returns 404
+  const missingClaim = await worker.fetch(
+    new Request("https://radar.example.workers.dev/checkout/license?checkout_id=chk_nonexistent"),
+    workerEnv,
+  );
+  assert.equal(missingClaim.status, 404);
+
   const badHook = await worker.fetch(
     new Request("https://radar.example.workers.dev/webhooks/creem", {
       method: "POST",
       headers: { "Content-Type": "application/json", "creem-signature": "deadbeef" },
       body: rawPayload,
     }),
-    { CREEM_WEBHOOK_SECRET: secret },
+    workerEnv,
   );
   assert.equal(badHook.status, 401);
 });

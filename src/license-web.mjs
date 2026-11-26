@@ -15,6 +15,74 @@ function base64ToBytes(b64) {
   return bytes;
 }
 
+function bytesToBase64Url(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 1) {
+    bin += String.fromCharCode(u8[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function pemToPkcs8Bytes(pemOrB64) {
+  const cleaned = String(pemOrB64 || "")
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  return base64ToBytes(cleaned);
+}
+
+/**
+ * Mint an official Ed25519 `OPC1.<base64url_payload>.<base64url_sig>` license key using WebCrypto.
+ */
+export async function mintOpc1LicenseWeb(
+  {
+    product = PRODUCT_SLUG,
+    email = "buyer@creem.io",
+    plan = "lifetime",
+    days = 0,
+    orderRef = "",
+    nowSec = Math.floor(Date.now() / 1000),
+  } = {},
+  privateKeyPem = "",
+) {
+  const rawPem = String(privateKeyPem || "").trim();
+  if (!rawPem) return null;
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("WebCrypto SubtleCrypto unavailable");
+
+  const pkcs8 = pemToPkcs8Bytes(rawPem);
+  const privKey = await subtle.importKey("pkcs8", pkcs8, { name: "Ed25519" }, false, ["sign"]);
+
+  const normalizedPlan = String(plan || "lifetime").toLowerCase();
+  const resolvedDays =
+    Number(days) > 0
+      ? Number(days)
+      : normalizedPlan === "monthly" || normalizedPlan === "month"
+        ? 35
+        : normalizedPlan === "annual" || normalizedPlan === "yearly"
+          ? 370
+          : 0;
+
+  const payload = {
+    v: 1,
+    p: String(product || PRODUCT_SLUG),
+    e: String(email || "buyer@creem.io").trim().toLowerCase(),
+    plan: normalizedPlan,
+    iat: Number(nowSec),
+    exp: resolvedDays > 0 ? Number(nowSec) + resolvedDays * 86400 : 0,
+    ...(orderRef ? { ref: String(orderRef) } : {}),
+  };
+
+  const enc = new TextEncoder();
+  const payloadB64 = bytesToBase64Url(enc.encode(JSON.stringify(payload)));
+  const sigBuf = await subtle.sign("Ed25519", privKey, enc.encode(`OPC1.${payloadB64}`));
+  return {
+    token: `OPC1.${payloadB64}.${bytesToBase64Url(sigBuf)}`,
+    payload,
+  };
+}
+
 function base64UrlToBytes(b64url) {
   const normalized = String(b64url || "").replace(/-/g, "+").replace(/_/g, "/");
   const padLen = (4 - (normalized.length % 4)) % 4;

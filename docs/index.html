@@ -476,28 +476,35 @@
 
   <!-- Checkout Modal -->
   <div class="modal-backdrop" id="buyModal" onclick="if(event.target===this)closeBuyModal()">
-    <div class="modal">
+    <div class="modal" style="max-width:560px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 data-i18n="modal_title">购买 Store Radar MCP Pro ($19 / ¥68)</h3>
+        <h3 data-i18n="modal_title">解锁 Store Radar MCP Pro / 全站通票</h3>
         <button class="btn" type="button" onclick="closeBuyModal()">✕</button>
       </div>
-      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:14px;" data-i18n="modal_desc">
-        一次性买断无订阅。点击下方任一邮箱即可自动预填订单主题与内容发送，确认后发放离线 Ed25519 `OPC1.` 终身激活码：
+      <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;" data-i18n="modal_desc">
+        支持单品永久买断 ($19 / ¥68) 或 <strong>OPC All-Access 全站通票 (¥39 / $14.99 · <code>p="*"</code> 一码解锁本工具及全站微工具)</strong>：
       </p>
-      <div style="margin-bottom:12px;">
-        <label style="font-size:0.8rem;color:var(--muted);" data-i18n="buyer_email_label">接收激活码的邮箱（选填，将自动写入邮件正文）：</label>
-        <input type="text" id="buyerEmail" placeholder="founder@yourdomain.com" style="width:100%;margin-top:4px;" />
+      <div style="display:grid;gap:8px;margin-bottom:10px;">
+        <label style="font-size:0.85rem;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:rgba(16,185,129,0.1);cursor:pointer;">
+          <input type="radio" name="srPlan" value="bundle" checked onchange="syncSrOrderCmd()" /> <strong>🎁 ¥39 / $14.99 OPC 全站通票（最划算推荐 · p="*"）</strong>
+        </label>
+        <label style="font-size:0.85rem;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;">
+          <input type="radio" name="srPlan" value="single" onchange="syncSrOrderCmd()" /> <strong>⚡ $19 / ¥68 Store Radar MCP Pro 单品永久买断</strong>
+        </label>
       </div>
-      <div style="display:grid;gap:10px;">
-        <button class="btn btn-primary" type="button" onclick="sendOrderEmail('a3152557994@gmail.com')">
-          📧 一键发信至 Gmail (a3152557994@gmail.com)
-        </button>
-        <button class="btn btn-amber" type="button" onclick="sendOrderEmail('3152557994@qq.com')">
-          📮 一键发信至 QQ 邮箱 (3152557994@qq.com)
-        </button>
-        <button class="btn" type="button" onclick="copyOrderTemplate()" id="copyOrderBtn" data-i18n="btn_copy_order">
-          📋 复制下单邮件模板（手动发送）
-        </button>
+      <textarea id="srOrderCmd" rows="3" readonly>[OPC 订单口令] 购买 All-Access 全站通票 (¥39 / $14.99 · p="*", 含 Store Radar MCP Pro)
+联系客服: QQ 3152557994 ｜ 邮箱 3152557994@qq.com / a3152557994@gmail.com</textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;">
+        <button class="btn btn-primary" type="button" onclick="copyOrderTemplate()" id="copyOrderBtn">📋 一键复制订单口令</button>
+        <button class="btn btn-amber" type="button" onclick="navigator.clipboard.writeText('3152557994');this.textContent='✅ 已复制客服 QQ: 3152557994'">💬 复制客服 QQ 3152557994</button>
+        <button class="btn" type="button" onclick="sendOrderEmail('3152557994@qq.com')">📧 邮件快速通道</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;">
+        <div style="font-size:0.84rem;font-weight:700;margin-bottom:6px;">🔑 已有 OPC1. 激活码？当场验签秒注入 MCP 配置</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="modalLicenseInput" placeholder="粘贴 OPC1.<payload>.<sig>..." />
+          <button class="btn btn-primary" type="button" onclick="document.getElementById('licenseInput').value=document.getElementById('modalLicenseInput').value;handleVerifyLicense();closeBuyModal();">立即验签解锁</button>
+        </div>
       </div>
     </div>
   </div>
@@ -784,29 +791,35 @@
       }
     }
 
+    function syncSrOrderCmd() {
+      const checked = document.querySelector('input[name="srPlan"]:checked');
+      const isSingle = checked && checked.value === "single";
+      const box = document.getElementById("srOrderCmd");
+      if (!box) return;
+      box.value = isSingle
+        ? `[OPC 订单口令] 购买 Store Radar MCP Pro 单品永久买断 ($19 / ¥68)\n联系客服: QQ 3152557994 ｜ 邮箱 3152557994@qq.com / a3152557994@gmail.com`
+        : `[OPC 订单口令] 购买 All-Access 全站通票 (¥39 / $14.99 · p="*", 含 Store Radar MCP Pro)\n联系客服: QQ 3152557994 ｜ 邮箱 3152557994@qq.com / a3152557994@gmail.com`;
+    }
+
     function buildOrderMailContent() {
-      const buyer = document.getElementById("buyerEmail").value.trim() || "(请填写接收邮箱 / Your Email)";
-      const subject = "[Order] Store Radar MCP Pro Lifetime License ($19 / ¥68)";
-      const body = [
-        "你好！我想购买 Store Radar MCP (`store-radar-mcp`) 终身买断版 Pro 激活码 ($19 / ¥68)。",
-        "Hi! I'd like to purchase a lifetime OPC1. license key for `store-radar-mcp` ($19 / ¥68).",
-        "",
-        `Product Slug: store-radar-mcp`,
-        `Buyer Email: ${buyer}`,
-        "Preferred Payment (Alipay / WeChat / PayPal / Stripe Link): "
-      ].join("\n");
+      const checked = document.querySelector('input[name="srPlan"]:checked');
+      const isSingle = checked && checked.value === "single";
+      const subject = isSingle
+        ? "[Order] Store Radar MCP Pro Lifetime ($19 / ¥68)"
+        : "[OPC Order] All-Access Master Key (¥39 / $14.99)";
+      const body = document.getElementById("srOrderCmd")?.value || subject;
       return { subject, body };
     }
 
     function sendOrderEmail(to) {
       const { subject, body } = buildOrderMailContent();
-      window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = `mailto:${to}?cc=a3152557994@gmail.com&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     }
 
     function copyOrderTemplate() {
-      const { subject, body } = buildOrderMailContent();
-      navigator.clipboard.writeText(`To: a3152557994@gmail.com / 3152557994@qq.com\nSubject: ${subject}\n\n${body}`);
-      document.getElementById("copyOrderBtn").textContent = "✅ 已复制邮件内容！";
+      const cmd = document.getElementById("srOrderCmd")?.value || "";
+      navigator.clipboard.writeText(cmd);
+      document.getElementById("copyOrderBtn").textContent = "✅ 已复制订单口令！";
     }
 
     function openBuyModal() { document.getElementById("buyModal").classList.add("open"); }

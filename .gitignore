@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .wrangler/
+.cloudflare/
+worker/pnpm-workspace.yaml
 storage/
 .DS_Store
 *.log

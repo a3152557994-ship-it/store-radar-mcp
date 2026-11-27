@@ -1,18 +1,18 @@
-# Store Radar Pro (store-radar-mcp v2.0)
+# Store Radar (store-radar-mcp v2.0)
 
-> Zero-dependency Dual-Store (Apple App Store + Google Play) MCP Server, Cloudflare Worker Remote MCP, Apify Store Actor & CLI for competitor pricing, real IAP tiers, 1-3★ negative review pain-point clustering, and commercial battlecard generation.
+> 100% Free & Open Source Zero-dependency Dual-Store (Apple App Store + Google Play) MCP Server, Cloudflare Worker Remote MCP, Apify Store Actor & CLI for competitor pricing, real IAP tiers, 1-3★ negative review pain-point clustering, and commercial battlecard generation.
 
-## Key Capabilities
+## Key Capabilities (All 100% Free Unlocked)
 - **probe_keyword / probe_dual_store (Free)**: Live Apple App Store (iTunes Search + live In-App Purchase tiers + Reviews RSS) and Google Play (Search + Installs + IAP range + star-filtered 1-3★ reviews RPC) probe.
-- **compare_matrix / compare_dual_store_matrix (Pro)**: Multi-keyword cross-platform deduplication across iOS and Android, weekly/annual subscription trap detection, incumbent vulnerability scoring (0-100), and 6-bucket bilingual pain clustering.
-- **generate_battlecard / generate_commercial_battlecard (Pro)**: Ready-to-ship Markdown Commercial Battlecard with 0-100 Opportunity Score, real IAP pricing comparison, verbatim 1-3★ quotes, anti-subscription buyout pricing anchor, ASO hooks, and token-compact AI agent summary.
+- **compare_matrix / compare_dual_store_matrix (Free)**: Multi-keyword cross-platform deduplication across iOS and Android, weekly/annual subscription trap detection, incumbent vulnerability scoring (0-100), and 6-bucket bilingual pain clustering.
+- **generate_battlecard / generate_commercial_battlecard (Free)**: Ready-to-ship Markdown Commercial Battlecard with 0-100 Opportunity Score, real IAP pricing comparison, verbatim 1-3★ quotes, monetization anchor, ASO hooks, and token-compact AI agent summary.
 
-## Distribution & Billing
-- **Apify Store Actor (`apify/`)**: Pay-Per-Event ($0.005/competitor, $0.04/battlecard), callable via Apify MCP.
-- **Remote MCP Server (`worker/`)**: Cloudflare Workers Streamable HTTP (`POST /mcp`) + OpenAPI 3.1 + Creem (`creem.io`) License API & offline Ed25519 (`OPC1.`) verification.
-- **Local MCP / CLI**: Node.js >= 20, standard stdio JSON-RPC 2.0 with 2026 read-only safety annotations (`readOnlyHint: true`, `destructiveHint: false`).
+## Distribution & Custom Development
+- **Local MCP / CLI**: Node.js >= 20, standard stdio JSON-RPC 2.0 with 2026 read-only safety annotations (`readOnlyHint: true`, `destructiveHint: false`). Zero license key required.
+- **Remote MCP Server (`worker/`)**: Cloudflare Workers Streamable HTTP (`POST /mcp`) + OpenAPI 3.1.
+- **Custom App & MCP Development (数创引擎工作室)**: Official Email `3152557994@qq.com` / `a3152557994@gmail.com` · WeChat/QQ `3152557994`.
 
 ## Links
 - Website & Live Playground: https://a3152557994-ship-it.github.io/store-radar-mcp/
+- OPC Free Hub (18 Tools): https://a3152557994-ship-it.github.io/opc-tools/
 - GitHub Repository: https://github.com/a3152557994-ship-it/store-radar-mcp
-- Contact & Licensing: a3152557994@gmail.com / 3152557994@qq.com

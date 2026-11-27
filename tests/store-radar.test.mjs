@@ -232,18 +232,19 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
     const probeData = JSON.parse(probeRes.result.content[0].text);
     assert.equal(probeData.competitorCount, 5);
 
-    // 4. Pro tool `compare_matrix` without license returns graceful paywall error
+    // 4. `compare_matrix` works 100% free out-of-the-box without requiring any license key
     sendRpc({
       jsonrpc: "2.0",
       id: 4,
       method: "tools/call",
       params: { name: "compare_matrix", arguments: { keywords: ["提词器", "悬浮提词"], country: "cn", use_fixture: true } },
     });
-    const gatedRes = await waitForId(4);
-    assert.equal(gatedRes.result.isError, true);
-    assert.match(gatedRes.result.content[0].text, /Pro License Required/);
+    const matrixRes = await waitForId(4);
+    assert.equal(matrixRes.result.isError, false);
+    const matrixData = JSON.parse(matrixRes.result.content[0].text);
+    assert.ok(matrixData.uniqueCompetitorCount >= 3);
 
-    // 5. Pro tool `generate_battlecard` WITH valid OPC1 license succeeds
+    // 5. `generate_battlecard` also succeeds 100% free without any license key (and remains compatible if a token is passed)
     sendRpc({
       jsonrpc: "2.0",
       id: 5,
@@ -393,7 +394,7 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   assert.equal(listJson.result.tools[0].annotations.readOnlyHint, true);
   assert.equal(listJson.result.tools[0].annotations.destructiveHint, false);
 
-  // 3. Free MCP tool `probe_dual_store` works without key AND caps output to <= 3 competitor summaries
+  // 3. Free MCP tool `probe_dual_store` works without key and returns full unredacted competitors
   const probeReq = new Request("https://radar.example.workers.dev/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -410,14 +411,12 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   const probeJson = await (await worker.fetch(probeReq, {})).json();
   assert.equal(probeJson.result.isError, false);
   const probeData = JSON.parse(probeJson.result.content[0].text);
-  assert.equal(probeData.tier, "free_summary");
-  assert.ok(probeData.competitors.length <= 3, "Free probe_dual_store must cap returned competitors to <= 3");
-  assert.ok(probeData.truncatedCount > 0);
-  assert.equal("negativeReviews" in probeData.competitors[0], false, "Free summary should not dump raw negativeReviews arrays");
+  assert.ok(probeData.competitors.length >= 4, "Unredacted probe_dual_store returns full dual-store competitor list");
+  assert.equal(Array.isArray(probeData.competitors[0].negativeReviews), true);
   assert.ok(probeData.platformBreakdown.ios > 0 && probeData.platformBreakdown.android > 0);
 
-  // 4. Pro MCP tool `generate_commercial_battlecard` rejects without license
-  const gatedReq = new Request("https://radar.example.workers.dev/mcp", {
+  // 4. `generate_commercial_battlecard` succeeds 100% free WITHOUT requiring any license
+  const freeBattlecardReq = new Request("https://radar.example.workers.dev/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -430,9 +429,9 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
       },
     }),
   });
-  const gatedJson = await (await worker.fetch(gatedReq, {})).json();
-  assert.equal(gatedJson.result.isError, true);
-  assert.match(gatedJson.result.content[0].text, /Pro License Required/);
+  const freeBattlecardJson = await (await worker.fetch(freeBattlecardReq, {})).json();
+  assert.equal(freeBattlecardJson.result.isError, false);
+  assert.match(freeBattlecardJson.result.content[0].text, /Store Radar Commercial Battlecard/);
 
   // 5. Pro MCP tool succeeds with Authorization Bearer OPC1 token
   const proReq = new Request("https://radar.example.workers.dev/mcp", {

@@ -56,7 +56,7 @@ export const MCP_TOOLS = [
   {
     name: "compare_matrix",
     description:
-      "[PRO] Multi-keyword deduplicated dual-store (iOS + Google Play) competitor pricing/IAP matrix + bilingual 1-3★ pain-point clustering heatmap. Requires a valid OPC1. or Creem Pro license key.",
+      "[FREE] Multi-keyword deduplicated dual-store (iOS + Google Play) competitor pricing/IAP matrix + bilingual 1-3★ pain-point clustering heatmap. 100% free with zero license key required.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -75,7 +75,7 @@ export const MCP_TOOLS = [
         },
         limit_per_keyword: { type: "number", description: "Competitors per keyword per store (1-10)", default: 5 },
         include_iap: { type: "boolean", description: "Extract live Apple In-App Purchase price tiers", default: true },
-        license_key: { type: "string", description: "Optional inline OPC1. or Creem Pro license key" },
+        license_key: { type: "string", description: "Optional legacy key (not required; all tools unlocked free)" },
         use_fixture: { type: "boolean", description: "Use deterministic offline fixture dataset", default: false },
       },
       required: ["keywords"],
@@ -84,7 +84,7 @@ export const MCP_TOOLS = [
   {
     name: "generate_battlecard",
     description:
-      "[PRO] Generate a ready-to-ship Dual-Store (iOS + Google Play) Markdown Commercial Battlecard: Opportunity Score (0-100), real IAP tiers & vulnerability table, clustered 1-3★ verbatim quotes, anti-subscription buyout anchor, and ASO title hooks.",
+      "[FREE] Generate a ready-to-ship Dual-Store (iOS + Google Play) Markdown Commercial Battlecard: Opportunity Score (0-100), real IAP tiers & vulnerability table, clustered 1-3★ verbatim quotes, monetization anchor, and ASO title hooks. 100% free with zero license key required.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -102,7 +102,7 @@ export const MCP_TOOLS = [
           default: "ios",
         },
         include_iap: { type: "boolean", description: "Extract live Apple In-App Purchase price tiers", default: true },
-        license_key: { type: "string", description: "Optional inline OPC1. or Creem Pro license key" },
+        license_key: { type: "string", description: "Optional legacy key (not required; all tools unlocked free)" },
         use_fixture: { type: "boolean", description: "Use deterministic offline fixture dataset", default: false },
       },
       required: ["keywords"],
@@ -214,18 +214,6 @@ export async function handleJsonRpcMessage(msg) {
       }
 
       if (toolName === "compare_matrix" || toolName === "generate_battlecard") {
-        const status = await resolveProStatus(args.license_key);
-        if (!status.active) {
-          return {
-            jsonrpc: "2.0",
-            id,
-            result: {
-              content: [{ type: "text", text: buildProPaywallMessage(toolName, status) }],
-              isError: true,
-            },
-          };
-        }
-
         if (toolName === "compare_matrix") {
           const matrix = await compareMatrix({
             keywords: args.keywords,
@@ -492,12 +480,6 @@ async function runCli(argv) {
   }
 
   if (sub === "compare" || sub === "battlecard") {
-    const status = await resolveProStatus(flags.license);
-    if (!status.active) {
-      console.error(buildProPaywallMessage(sub, status));
-      process.exitCode = 2;
-      return;
-    }
     if (!rawKw) {
       console.error(`Error: --keywords is required for \`${sub}\`.`);
       process.exitCode = 1;

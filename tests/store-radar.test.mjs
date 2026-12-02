@@ -220,7 +220,7 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
     const toolNames = listRes.result.tools.map((t) => t.name);
     assert.deepEqual(toolNames, ["probe_keyword", "compare_matrix", "generate_battlecard"]);
 
-    // 3. Free tool `probe_keyword` works without license
+    // 3. Free Teaser `probe_keyword` works without license -> caps at 3 summaries & redacts full reviews/IAP tiers
     sendRpc({
       jsonrpc: "2.0",
       id: 3,
@@ -230,9 +230,12 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
     const probeRes = await waitForId(3);
     assert.equal(probeRes.result.isError, false);
     const probeData = JSON.parse(probeRes.result.content[0].text);
-    assert.equal(probeData.competitorCount, 5);
+    assert.equal(probeData.tier, "free_teaser");
+    assert.equal(probeData.competitorCount, 3);
+    assert.equal(probeData.totalDiscovered, 5);
+    assert.equal(probeData.competitors[0].negativeReviews, undefined);
 
-    // 4. `compare_matrix` works 100% free out-of-the-box without requiring any license key
+    // 4. `compare_matrix` without key returns Teaser (Top 2 + #1 cluster + locked IAP)
     sendRpc({
       jsonrpc: "2.0",
       id: 4,
@@ -242,12 +245,39 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
     const matrixRes = await waitForId(4);
     assert.equal(matrixRes.result.isError, false);
     const matrixData = JSON.parse(matrixRes.result.content[0].text);
-    assert.ok(matrixData.uniqueCompetitorCount >= 3);
+    assert.equal(matrixData.tier, "free_teaser");
+    assert.equal(matrixData.competitors.length, 2);
+    assert.match(matrixData.competitors[0].iapPricing, /Pro Locked/);
+    assert.equal(matrixData.painClustering.clusters.length, 1);
 
-    // 5. `generate_battlecard` also succeeds 100% free without any license key (and remains compatible if a token is passed)
+    // 5. `generate_battlecard` without key returns Free Teaser with Opportunity Score but locked IAP & quotes
     sendRpc({
       jsonrpc: "2.0",
       id: 5,
+      method: "tools/call",
+      params: {
+        name: "generate_battlecard",
+        arguments: {
+          keywords: ["提词器", "悬浮提词"],
+          country: "cn",
+          use_fixture: true,
+        },
+      },
+    });
+    const freeBattleRes = await waitForId(5);
+    assert.equal(freeBattleRes.result.isError, false);
+    assert.match(freeBattleRes.result.content[0].text, /FREE TEASER/);
+    assert.match(freeBattleRes.result.content[0].text, /Opportunity Score/);
+    assert.match(freeBattleRes.result.content[0].text, /PRO LOCKED/);
+    assert.doesNotMatch(freeBattleRes.result.content[0].text, /## 3\. Suggested ASO/);
+    const freeSummary = JSON.parse(freeBattleRes.result.content[1].text);
+    assert.equal(freeSummary.tier, "free_teaser");
+    assert.ok(freeSummary.opportunityScore >= 50);
+
+    // 6. `generate_battlecard` with valid Pro token unlocks 100% full Battlecard
+    sendRpc({
+      jsonrpc: "2.0",
+      id: 6,
       method: "tools/call",
       params: {
         name: "generate_battlecard",
@@ -259,23 +289,31 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
         },
       },
     });
-    const battleRes = await waitForId(5);
+    const battleRes = await waitForId(6);
     assert.equal(battleRes.result.isError, false);
-    assert.match(battleRes.result.content[0].text, /# Store Radar Commercial Battlecard/);
+    assert.match(battleRes.result.content[0].text, /# Store Radar Commercial Battlecard:/);
+    assert.doesNotMatch(battleRes.result.content[0].text, /FREE TEASER/);
+    const proSummary = JSON.parse(battleRes.result.content[1].text);
+    assert.equal(proSummary.tier, "pro");
   } finally {
     child.kill();
   }
 });
 
-test("CLI `probe --country cn --keywords ... --offline --json` runs directly", () => {
+test("CLI `probe --country cn --keywords ... --offline --json` returns Free Teaser without key", () => {
   const stdout = execFileSync(
     process.execPath,
     [BIN_PATH, "probe", "--country", "cn", "--keywords", "提词器", "--offline", "--json"],
-    { encoding: "utf8" },
+    {
+      encoding: "utf8",
+      env: { ...process.env, STORE_RADAR_LICENSE_PATH: path.join(os.tmpdir(), `no-lic-${Date.now()}.json`), STORE_RADAR_LICENSE_KEY: "" },
+    },
   );
   const parsed = JSON.parse(stdout);
   assert.equal(parsed.country, "cn");
-  assert.equal(parsed.competitorCount, 5);
+  assert.equal(parsed.tier, "free_teaser");
+  assert.equal(parsed.competitorCount, 3);
+  assert.equal(parsed.totalDiscovered, 5);
 });
 
 test("Apple IAP parser extracts structured textPair tiers from serialized-server-data JSON", async () => {
@@ -376,12 +414,21 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
     iat: Math.floor(Date.now() / 1000),
     exp: 0,
   });
+  const wildcardOpc1 = signToken({
+    v: 1,
+    p: "*",
+    e: "all-access@example.com",
+    plan: "all-access",
+    iat: Math.floor(Date.now() / 1000),
+    exp: 0,
+  });
+  const tamperedOpc1 = `${validOpc1.slice(0, -4)}AAAA`;
 
   // 1. Health check
   const healthRes = await worker.fetch(new Request("https://radar.example.workers.dev/health"), {});
   assert.equal(healthRes.status, 200);
   const healthJson = await healthRes.json();
-  assert.equal(healthJson.version, "2.0.0");
+  assert.equal(healthJson.version, "2.1.0");
 
   // 2. MCP tools/list includes 2026 safety annotations
   const listReq = new Request("https://radar.example.workers.dev/mcp", {
@@ -394,7 +441,7 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   assert.equal(listJson.result.tools[0].annotations.readOnlyHint, true);
   assert.equal(listJson.result.tools[0].annotations.destructiveHint, false);
 
-  // 3. Free MCP tool `probe_dual_store` works without key and returns full unredacted competitors
+  // 3. Unauthenticated MCP `probe_dual_store` returns Free Teaser (3 apps max, full reviews stripped)
   const probeReq = new Request("https://radar.example.workers.dev/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -411,11 +458,13 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   const probeJson = await (await worker.fetch(probeReq, {})).json();
   assert.equal(probeJson.result.isError, false);
   const probeData = JSON.parse(probeJson.result.content[0].text);
-  assert.ok(probeData.competitors.length >= 4, "Unredacted probe_dual_store returns full dual-store competitor list");
-  assert.equal(Array.isArray(probeData.competitors[0].negativeReviews), true);
+  assert.equal(probeData.tier, "free_teaser");
+  assert.equal(probeData.competitors.length, 3);
+  assert.equal(probeData.competitors[0].negativeReviews, undefined);
+  assert.ok(probeData.totalDiscovered >= 4);
   assert.ok(probeData.platformBreakdown.ios > 0 && probeData.platformBreakdown.android > 0);
 
-  // 4. `generate_commercial_battlecard` succeeds 100% free WITHOUT requiring any license
+  // 4. Unauthenticated MCP `generate_commercial_battlecard` returns Free Teaser with Opportunity Score & locked IAP
   const freeBattlecardReq = new Request("https://radar.example.workers.dev/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -431,9 +480,28 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   });
   const freeBattlecardJson = await (await worker.fetch(freeBattlecardReq, {})).json();
   assert.equal(freeBattlecardJson.result.isError, false);
-  assert.match(freeBattlecardJson.result.content[0].text, /Store Radar Commercial Battlecard/);
+  assert.match(freeBattlecardJson.result.content[0].text, /FREE TEASER/);
+  assert.match(freeBattlecardJson.result.content[0].text, /PRO LOCKED/);
+  const freeBattleSummary = JSON.parse(freeBattlecardJson.result.content[1].text);
+  assert.equal(freeBattleSummary.tier, "free_teaser");
+  assert.ok(freeBattleSummary.opportunityScore >= 50);
 
-  // 5. Pro MCP tool succeeds with Authorization Bearer OPC1 token
+  // 5. Tampered Bearer key on REST `/api/v1/battlecard` stays locked in `free_teaser`
+  const restTampered = await (
+    await worker.fetch(
+      new Request("https://radar.example.workers.dev/api/v1/battlecard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${tamperedOpc1}` },
+        body: JSON.stringify({ keywords: ["habit tracker"], platform: "both", use_fixture: true }),
+      }),
+      { STORE_RADAR_PUBLIC_KEY_SPKI: spkiB64 },
+    )
+  ).json();
+  assert.equal(restTampered.tier, "free_teaser");
+  assert.equal(restTampered.reason, "BAD_SIGNATURE");
+  assert.match(restTampered.data.markdown, /FREE TEASER/);
+
+  // 6. Pro MCP tool succeeds with Authorization Bearer single-product OPC1 token
   const proReq = new Request("https://radar.example.workers.dev/mcp", {
     method: "POST",
     headers: {
@@ -454,7 +522,29 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
     await worker.fetch(proReq, { STORE_RADAR_PUBLIC_KEY_SPKI: spkiB64 })
   ).json();
   assert.equal(proJson.result.isError, false);
-  assert.match(proJson.result.content[0].text, /Store Radar Commercial Battlecard/);
+  assert.match(proJson.result.content[0].text, /# Store Radar Commercial Battlecard:/);
+  assert.doesNotMatch(proJson.result.content[0].text, /FREE TEASER/);
+  assert.equal(JSON.parse(proJson.result.content[1].text).tier, "pro");
+
+  // 7. REST `/api/v1/probe`, `/api/v1/compare`, and `/api/v1/battlecard` unlock with wildcard "*" OPC1 token
+  for (const endpoint of ["/api/v1/probe", "/api/v1/compare", "/api/v1/battlecard"]) {
+    const bodyPayload =
+      endpoint === "/api/v1/probe"
+        ? { keyword: "habit tracker", platform: "both", use_fixture: true }
+        : { keywords: ["habit tracker"], platform: "both", use_fixture: true };
+    const res = await (
+      await worker.fetch(
+        new Request(`https://radar.example.workers.dev${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${wildcardOpc1}` },
+          body: JSON.stringify(bodyPayload),
+        }),
+        { STORE_RADAR_PUBLIC_KEY_SPKI: spkiB64 },
+      )
+    ).json();
+    assert.equal(res.ok, true);
+    assert.equal(res.tier, "pro");
+  }
 
   // 6. Creem webhook HMAC-SHA256 verification + real WebCrypto Ed25519 OPC1. issuance + /checkout/license lookup
   const secret = "whsec_test_secret_123";

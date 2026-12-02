@@ -3,22 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Store Radar v2.0 — App Store &amp; Google Play 竞品 IAP 定价与 1–3★ 差评痛点雷达（100% 免费开源 MCP）</title>
-  <meta name="description" content="100% Free &amp; Open Source Zero-dependency Dual-Store (Apple App Store + Google Play) MCP Server, Remote HTTP Worker &amp; CLI. Extracts live IAP tiers, installs &amp; 1-3 star negative reviews into Markdown commercial battlecards with zero license keys." />
+  <title>Store Radar Pro v2.1 — App Store &amp; Google Play 竞品内购底牌与 1–3★ 差评漏洞雷达（平替 $108/年 Astro ASO）</title>
+  <meta name="description" content="Dual-Store (Apple App Store + Google Play) MCP Server &amp; Niche Radar. Test live 0-100 Opportunity Score free; unlock full IAP price matrices, clustered 1-3 star complaints &amp; ASO hooks with $19 / ¥49 lifetime OPC1 key (saves $89/yr vs $108/yr Astro ASO)." />
   <link rel="canonical" href="https://a3152557994-ship-it.github.io/store-radar-mcp/" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Store Radar MCP",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "macOS, Linux, Windows",
-    "offers": {
-      "@type": "Offer",
-      "price": "0.00",
-      "priceCurrency": "USD",
-      "description": "100% Free & Open Source Dual-Store MCP Server: probe_keyword, compare_matrix, and generate_battlecard unlocked with zero license keys."
-    }
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Store Radar Pro (store-radar-mcp)",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS, Linux, Windows, Web, MCP",
+        "url": "https://a3152557994-ship-it.github.io/store-radar-mcp/",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free Opportunity Teaser (Web / Remote MCP / CLI)",
+            "price": "0.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          },
+          {
+            "@type": "Offer",
+            "name": "Store Radar Pro Lifetime Buyout (OPC1. Key)",
+            "price": "19.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock",
+            "description": "One-time lifetime unlock ($19 USD / ¥49 CNY) vs $108/yr Astro ASO. Unlocks full iOS & Google Play IAP matrices, all 1-3 star review clusters, 5-tier PPP pricing & ASO title hooks."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Store Radar Pro vs Astro ASO or Appfigures: how is pricing different?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Astro ASO costs $108/year for macOS-only iOS keyword tracking, and Appfigures Monitor starts around $35.99-$44.99/month. Store Radar Pro analyzes both Apple App Store IAP tiers and Google Play 1-3 star complaint clusters inside your AI IDE or browser for a single $19 (or ¥49 CNY) lifetime payment."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What do I get in the Free Teaser vs Pro Unlock?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Free Teaser runs unlimited 0-100 Opportunity Score checks and reveals the top 2-3 vulnerable competitors plus the #1 complaint cluster headline. Pro ($19 / ¥49 one-time) unlocks the complete IAP pricing breakdown (weekly/monthly/yearly/lifetime), all clustered 1-3 star verbatim quotes, 5-tier PPP pricing recommendations, and ready-to-copy ASO title hooks."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the OPC1. offline Ed25519 license key work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Your OPC1. key is cryptographically signed with Ed25519 so both our Cloudflare Worker Remote MCP and local npx CLI verify it in milliseconds with zero account lock-in or recurring subscription traps."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can one OPC All-Access Pass unlock other studio developer tools?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The $29 / ¥88 OPC All-Access Pass issues a wildcard OPC1. license key covering Store Radar Pro alongside other studio developer utilities."
+            }
+          }
+        ]
+      }
+    ]
   }
   </script>
   <style>
@@ -44,10 +97,10 @@
       min-height: 100vh;
     }
     a { color: var(--accent); text-decoration: none; }
-    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
     header {
       border-bottom: 1px solid var(--border);
-      background: rgba(9, 13, 22, 0.85);
+      background: rgba(9, 13, 22, 0.88);
       backdrop-filter: blur(10px);
       position: sticky;
       top: 0;
@@ -57,24 +110,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 64px;
+      min-height: 64px;
+      padding: 8px 0;
       gap: 12px;
       flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.08rem;
-    }
-    .radar-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
-    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.06rem; }
+    .radar-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
     .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .btn {
       display: inline-flex;
@@ -92,21 +134,10 @@
       transition: all 0.16s ease;
     }
     .btn:hover { border-color: var(--accent); }
-    .btn-primary {
-      background: var(--accent);
-      color: #04130d;
-      border-color: var(--accent);
-    }
+    .btn-primary { background: var(--accent); color: #04130d; border-color: var(--accent); }
     .btn-primary:hover { background: var(--accent-hover); }
-    .btn-amber {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fbbf24;
-      border-color: rgba(245, 158, 11, 0.45);
-    }
-    .hero {
-      padding: 58px 0 38px;
-      text-align: center;
-    }
+    .btn-amber { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
+    .hero { padding: 48px 0 30px; text-align: center; }
     .badge {
       display: inline-block;
       padding: 4px 12px;
@@ -116,51 +147,43 @@
       background: rgba(16, 185, 129, 0.14);
       color: #34d399;
       border: 1px solid rgba(16, 185, 129, 0.35);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    h1 {
-      font-size: clamp(1.9rem, 4.2vw, 2.9rem);
-      line-height: 1.18;
-      letter-spacing: -0.02em;
-      max-width: 880px;
-      margin: 0 auto 16px;
-    }
-    .subtitle {
-      color: var(--muted);
-      font-size: 1.05rem;
-      max-width: 760px;
-      margin: 0 auto 26px;
-    }
-    .hero-ctas {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      gap: 22px;
-      margin: 28px 0;
-    }
-    @media (max-width: 880px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-    .card {
+    h1 { font-size: clamp(1.85rem, 4vw, 2.75rem); line-height: 1.18; letter-spacing: -0.02em; max-width: 920px; margin: 0 auto 14px; }
+    .subtitle { color: var(--muted); font-size: 1.02rem; max-width: 790px; margin: 0 auto 24px; }
+    .hero-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .scanner-box {
       background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 16px;
       padding: 22px;
+      margin: 18px 0 26px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
     }
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
+    .scanner-grid {
+      display: grid;
+      grid-template-columns: 2fr 0.8fr 0.8fr 1.6fr auto;
       gap: 10px;
-      flex-wrap: wrap;
+      align-items: end;
     }
-    .card-title { font-size: 1.08rem; font-weight: 700; }
+    @media (max-width: 940px) { .scanner-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.18fr; gap: 22px; margin: 22px 0; }
+    @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+    .card-title { font-size: 1.05rem; font-weight: 700; }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab {
       padding: 5px 11px;
@@ -171,11 +194,7 @@
       border: 1px solid var(--border);
       color: var(--muted);
     }
-    .tab.active {
-      background: rgba(16, 185, 129, 0.18);
-      color: #34d399;
-      border: 1px solid var(--accent);
-    }
+    .tab.active { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid var(--accent); }
     pre {
       background: var(--code-bg);
       border: 1px solid var(--border);
@@ -183,9 +202,11 @@
       padding: 14px;
       overflow-x: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.83rem;
+      font-size: 0.81rem;
       color: #cbd5e1;
       line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
     .score-banner {
       display: flex;
@@ -198,40 +219,13 @@
       margin-bottom: 14px;
       gap: 12px;
     }
-    .score-num {
-      font-size: 1.9rem;
-      font-weight: 800;
-      color: var(--accent);
-    }
+    .score-num { font-size: 1.9rem; font-weight: 800; color: var(--accent); }
     .bar-row { margin-bottom: 10px; }
-    .bar-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.84rem;
-      margin-bottom: 4px;
-    }
-    .bar-track {
-      height: 8px;
-      background: #0b1220;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #10b981, #34d399);
-      border-radius: 999px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-      margin: 12px 0;
-    }
-    th, td {
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: #0b1220; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #10b981, #34d399); border-radius: 999px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin: 12px 0; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-weight: 600; }
     .quote-box {
       background: rgba(239, 68, 68, 0.08);
@@ -242,72 +236,108 @@
       margin-bottom: 8px;
       color: #fca5a5;
     }
-    textarea {
-      width: 100%;
-      min-height: 76px;
-      margin-top: 8px;
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 0.86rem;
-      font-family: inherit;
-    }
-    .hub-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 18px;
-      margin: 20px 0 46px;
-    }
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 26px 0 40px;
-      color: var(--muted);
+    .lock-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
       font-size: 0.85rem;
-      text-align: center;
     }
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 22px 0 42px; }
+    .price-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; }
+    .price-card.featured { border-color: var(--accent); box-shadow: 0 0 28px rgba(16, 185, 129, 0.14); }
+    .price-tag { font-size: 1.85rem; font-weight: 800; margin: 8px 0; }
+    .price-tag small { font-size: 0.86rem; color: var(--muted); font-weight: 500; }
+    .feat-list { list-style: none; margin: 12px 0 18px; font-size: 0.87rem; color: #cbd5e1; }
+    .feat-list li { margin-bottom: 7px; }
+    footer { border-top: 1px solid var(--border); padding: 24px 0 40px; color: var(--muted); font-size: 0.84rem; text-align: center; }
   </style>
 </head>
 <body>
-  <div style="background:linear-gradient(90deg,#064e3b,#0f172a);border-bottom:1px solid #10b981;padding:8px 14px;text-align:center;font-size:13px;color:#f8fafc;">
-    🎉 <strong>全站 18 款效率与防封微工具 100% 免费开放：</strong>免注册·免激活码·纯本地隐私 👉 <a href="https://a3152557994-ship-it.github.io/opc-tools/" style="color:#6ee7b7;font-weight:700;text-decoration:underline;">前往 OPC 免费总站 →</a> ｜ <a href="https://a3152557994-ship-it.github.io/claude-guard/" style="color:#fbbf24;font-weight:700;text-decoration:underline;">Claude 防封自救台 →</a>
+  <div style="background:linear-gradient(90deg,#0f172a,#064e3b);border-bottom:1px solid #10b981;padding:8px 14px;text-align:center;font-size:13px;color:#f8fafc;">
+    🔥 <strong>平替 $108/年 Astro ASO：</strong>免费实测双端机会分 + Top 竞品漏洞 ｜ <strong>$19 / ¥49 一次性终身买断</strong>秒解全量 IAP 定价底牌与 1–3★ 差评词根 👉 <a href="#pricing" style="color:#fbbf24;font-weight:700;text-decoration:underline;">立即解锁 Pro Key →</a>
   </div>
   <header>
     <div class="container nav">
       <div class="brand">
         <span class="radar-dot"></span>
         <span>store-radar-mcp</span>
-        <span style="font-size:0.76rem;color:#34d399;font-weight:600;">v2.0 · 100% 免费开源 · iOS + Google Play</span>
+        <span style="font-size:0.76rem;color:#34d399;font-weight:600;">v2.1 Pro · iOS + Google Play</span>
       </div>
       <div class="nav-actions">
         <button class="btn" id="langToggle" type="button">EN / 中文</button>
         <a class="btn" href="https://store-radar-mcp.a3152557994.workers.dev/health" target="_blank" rel="noopener">Live API</a>
         <a class="btn" href="https://github.com/a3152557994-ship-it/store-radar-mcp" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-primary" href="#backend-hub" data-i18n="nav_hub">定制代办 &amp; 百宝箱</a>
+        <a class="btn btn-primary" href="#pricing" data-i18n="nav_pricing">$19 / ¥49 解锁完整底牌</a>
       </div>
     </div>
   </header>
 
   <main class="container">
     <section class="hero">
-      <div class="badge" data-i18n="hero_badge">100% 免费免激活码开放 · 远程免安装 MCP Worker · 本地 npx stdio · Cursor / Antigravity</div>
-      <h1 data-i18n="hero_title">别再盲目写代码：30 秒扒光 App Store &amp; Google Play 竞品内购与 1–3★ 差评痛点</h1>
+      <div class="badge" data-i18n="hero_badge">Free Opportunity Teaser + $19 / ¥49 Lifetime Pro · Remote HTTP MCP + npx stdio + REST</div>
+      <h1 data-i18n="hero_title">Store Radar Pro v2.1 — 30 秒扒光 App Store &amp; Google Play 竞品内购底牌与 1–3★ 差评漏洞</h1>
       <p class="subtitle" data-i18n="hero_sub">
-        零重依赖双端选品引擎：同时抓取 Apple App Store（含真实 IAP 内购档位）与 Google Play（含安装量区间与 1–3★ 差评）。probe_keyword、compare_matrix 多词去重矩阵与 generate_battlecard 立项作战卡现已 100% 免费免码全量开放！
+        别再凭感觉写代码或每年白交 $108 Astro ASO / $430 Appfigures 月租。输入任意赛道词：<strong>免费实时测出 0–100 立项机会分与头号差评坑位</strong>；填入 <code>OPC1.</code> Pro 激活码秒开竞品真实周卡/年卡/买断价表、全量差评原话与 5 梯队 PPP 定价公式。
       </p>
       <div class="hero-ctas">
-        <button class="btn btn-primary" type="button" onclick="copyMcpConfig()" data-i18n="cta_copy_mcp">📋 一键复制免码 mcp.json 配置</button>
-        <a class="btn btn-amber" href="https://github.com/a3152557994-ship-it/store-radar-mcp" target="_blank" rel="noopener" data-i18n="cta_github">⭐ 查看开源仓库与 CLI 文档</a>
-        <a class="btn" href="#backend-hub" data-i18n="cta_custom">🏢 App 上架定制与离线包</a>
+        <a class="btn btn-primary" href="#scanner" data-i18n="cta_scan">🔍 立即免费实测赛道机会分</a>
+        <a class="btn btn-amber" href="#pricing" data-i18n="cta_buy">🔓 $19 / ¥49 终身买断 Pro Key</a>
+        <button class="btn" type="button" onclick="copyMcpConfig()" data-i18n="cta_copy_mcp">📋 复制 mcp.json 配置</button>
+      </div>
+    </section>
+
+    <!-- Live Dual-Store Scanner + OPC1. Pro Unlock Workbench -->
+    <section class="scanner-box" id="scanner">
+      <div class="card-header">
+        <div class="card-title" data-i18n="scanner_title">🚀 实时双端选品探测台 &amp; OPC1. Key 解锁（直连 Cloudflare Worker 实盘抓取）</div>
+        <span id="licenseStatusBadge" style="font-size:0.8rem;color:#fbbf24;font-weight:700;">🔒 当前：Free Teaser 模式（仅露 Top 2 与 #1 痛点）</span>
+      </div>
+      <div class="scanner-grid">
+        <div>
+          <label for="scanKeywords" data-i18n="lbl_kw">赛道关键词（英文/中文，逗号分隔）</label>
+          <input id="scanKeywords" type="text" value="shift work calendar, nurse schedule" placeholder="例如: invoice maker, receipt scanner 或 提词器" />
+        </div>
+        <div>
+          <label for="scanCountry" data-i18n="lbl_country">商店区服</label>
+          <select id="scanCountry">
+            <option value="us" selected>US 美区</option>
+            <option value="cn">CN 国区</option>
+            <option value="gb">GB 英区</option>
+            <option value="jp">JP 日区</option>
+            <option value="de">DE 德区</option>
+          </select>
+        </div>
+        <div>
+          <label for="scanPlatform" data-i18n="lbl_plat">目标平台</label>
+          <select id="scanPlatform">
+            <option value="both" selected>iOS + Google Play</option>
+            <option value="ios">仅 App Store</option>
+            <option value="android">仅 Google Play</option>
+          </select>
+        </div>
+        <div>
+          <label for="opcKeyInput" data-i18n="lbl_key">Pro 激活码（OPC1. 开头，自动本地记忆）</label>
+          <input id="opcKeyInput" type="password" placeholder="选填 OPC1.xxxx...（不填先免费测机会分）" />
+        </div>
+        <div>
+          <button id="btnRunLiveScan" class="btn btn-primary" type="button" onclick="runLiveScan()" style="height:40px;white-space:nowrap;">
+            ⚡ 实测作战卡
+          </button>
+        </div>
+      </div>
+      <div id="liveScanResultBox" style="margin-top:16px;display:none;">
+        <pre id="liveScanOutput"></pre>
       </div>
     </section>
 
     <section class="grid-2">
-      <!-- Left: One-Click MCP JSON Config -->
+      <!-- Left: One-Click MCP JSON Config + Local Review Sandbox -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title" data-i18n="mcp_card_title">1. 一键免码接入 AI 编程 IDE (`mcp.json`)</div>
+          <div class="card-title" data-i18n="mcp_card_title">1. 接入 AI IDE（自动注入你的 OPC1. Key）</div>
           <div class="tabs" id="ideTabs">
             <button class="tab active" data-ide="remote" type="button">Remote HTTP MCP</button>
             <button class="tab" data-ide="cursor" type="button">Cursor / stdio</button>
@@ -317,24 +347,24 @@
         </div>
         <pre id="mcpCodeBlock"></pre>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap;">
-          <span style="font-size:0.82rem;color:#34d399;" id="copyFeedback" data-i18n="mcp_hint">✅ 全部 3 个 MCP 工具（probe / compare / battlecard）均已免 Key 全免费开放！</span>
+          <span style="font-size:0.82rem;color:#93a4bf;" id="copyFeedback">未填 Key 也可免费调用 Teaser；填入 OPC1. Key 后自动解锁完整 Pro 配置。</span>
           <button class="btn" type="button" onclick="copyMcpConfig()" data-i18n="btn_copy">复制配置</button>
         </div>
 
         <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
 
-        <div class="card-title" style="margin-bottom:8px;" data-i18n="custom_paste_title">🧪 粘贴任意 1–3★ 竞品差评实时聚类试玩</div>
-        <p style="font-size:0.82rem;color:var(--muted);" data-i18n="custom_paste_desc">每行一条差评（中英文皆可），体验本地痛点归因引擎：</p>
-        <textarea id="customReviewsInput" placeholder="免费试用三天半夜自动扣费198元！太黑了&#10;录视频开悬浮窗5分钟必闪退卡死，台词全丢了&#10;强制手机号验证码登录，开屏全是广告弹窗"></textarea>
+        <div class="card-title" style="margin-bottom:8px;" data-i18n="custom_paste_title">🧪 粘贴任意 1–3★ 竞品差评本地试玩聚类</div>
+        <p style="font-size:0.82rem;color:var(--muted);" data-i18n="custom_paste_desc">每行一条差评（中英文皆可），实时查看痛点占比：</p>
+        <textarea id="customReviewsInput" rows="3" placeholder="免费试用三天半夜自动扣费198元！太黑了&#10;录视频开悬浮窗5分钟必闪退卡死，台词全丢了&#10;强制手机号验证码登录，开屏全是广告弹窗"></textarea>
         <div style="margin-top:8px;display:flex;gap:8px;">
           <button class="btn btn-primary" type="button" onclick="runCustomCluster()" data-i18n="btn_run_cluster">立即聚类分析 →</button>
         </div>
       </div>
 
-      <!-- Right: Interactive Battlecard Preview -->
+      <!-- Right: Teaser vs Pro Preview -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title" data-i18n="preview_title">2. 交互式差评作战卡预览 (Battlecard)</div>
+          <div class="card-title" data-i18n="preview_title">2. Free Teaser 与 Pro 作战卡效果预览</div>
           <div class="tabs" id="nicheTabs">
             <button class="tab active" data-niche="cn_prompter" type="button">CN · 口播提词器</button>
             <button class="tab" data-niche="us_habit" type="button">US · Habit Tracker</button>
@@ -355,9 +385,9 @@
           <thead>
             <tr>
               <th>App</th>
-              <th>Model</th>
+              <th>IAP 定价底牌</th>
               <th>Rating</th>
-              <th>Vulnerability</th>
+              <th>脆弱度</th>
             </tr>
           </thead>
           <tbody id="compTableBody"></tbody>
@@ -365,51 +395,66 @@
 
         <div id="quotesContainer"></div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:0.82rem;color:#34d399;" id="anchorAdvice"></span>
-          <button class="btn" type="button" onclick="copyBattlecardMarkdown()" data-i18n="btn_copy_md">📄 复制 Markdown 作战卡</button>
+        <div class="lock-banner" id="teaserLockBanner">
+          🔒 <strong>已开启 Pro 预览高亮</strong>：实际未授权调用只露 Top 2 竞品 + 机会分 + 头号痛点标题；解锁 Pro（$19 / ¥49 买断）立得完整竞品 IAP 档位、全部差评原话与 ASO 标题钩子。
         </div>
       </div>
     </section>
 
-    <!-- 100% Free Open Manifesto & 3-Way Backend Monetization -->
-    <section id="backend-hub" style="margin-top:34px;">
-      <div class="card" style="margin-bottom:18px;border-color:rgba(16,185,129,0.45);">
-        <span class="badge" style="margin-bottom:10px;">100% FREE &amp; OPEN SOURCE · 免注册 · 免激活码</span>
-        <h2 style="font-size:1.45rem;margin-bottom:8px;">🎉 全站 18 款效率与防封微工具 100% 免费开放</h2>
-        <p style="color:var(--muted);font-size:0.94rem;">
-          <code>store-radar-mcp</code> 的双端竞品探测（<code>probe_keyword</code>）、多关键词漏洞矩阵（<code>compare_matrix</code>）与商业立项作战卡（<code>generate_battlecard</code>）已全部免费无锁开放！如果您需要全套离线工具包或商业 App / 小程序定制开发，欢迎通过以下通道连接：
-        </p>
-      </div>
+    <!-- 3-Tier Pricing & Checkout Section -->
+    <section id="pricing" style="margin-top:34px;">
+      <h2 style="font-size:1.55rem;margin-bottom:6px;">透明阶梯定价：省掉 \$108/年 Astro ASO &amp; \$430/年 Appfigures</h2>
+      <p style="color:var(--muted);font-size:0.94rem;">支持海外 Creem 银行卡即时自动发码（Ed25519 <code>OPC1.</code>），国内开发者联系微信/QQ 或邮箱秒发买断 Key，拒绝自动续费套路。</p>
 
-      <div class="hub-grid">
-        <div class="card">
-          <div style="font-weight:700;color:#34d399;margin-bottom:8px;">1. 📥 离线百宝箱一键转存（网盘拉新通道）</div>
-          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">
-            免费一键领取全站 18 款独立开发与办公微工具离线包、App Store ASO 选品手册与 2026 AI 防封工具箱。
-          </p>
-          <a class="btn btn-primary" style="width:100%;" href="https://a3152557994-ship-it.github.io/opc-tools/#vault-pack" target="_blank" rel="noopener">📦 免费领取全套离线百宝箱 →</a>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <div>
+            <span class="badge" style="margin-bottom:8px;">免费探针 / Free Teaser</span>
+            <h3>机会分测一测</h3>
+            <div class="price-tag">$0 <small>/ ¥0 永久免费</small></div>
+            <ul class="feat-list">
+              <li>✅ 无限次查询任意词 0–100 立项机会分（<code>STRONG GO / CAUTION</code>）</li>
+              <li>✅ 展示 Top 2–3 竞品脆弱度与评分人数</li>
+              <li>✅ 暴露第 #1 名 1–3★ 差评词根占比</li>
+              <li>🔒 锁定完整 IAP 价格表、第 2–4 类痛点与 ASO 标题钩子</li>
+            </ul>
+          </div>
+          <a class="btn" href="#scanner">先去免费测 1 个词 ↑</a>
         </div>
 
-        <div class="card" style="border-color:var(--accent);box-shadow:0 0 24px rgba(16,185,129,0.12);">
-          <div style="font-weight:700;color:#34d399;margin-bottom:8px;">2. 🏢 企业/个人省心定制代办（数创引擎工作室）</div>
-          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">
-            承接苹果 iOS/macOS 原生 App 开发与 4.3 合规提审、微信/支付宝/抖音三端小程序、竞品情报自动化监控及标书/合同风控私有化定制。
-          </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn btn-primary" href="mailto:3152557994@qq.com?cc=a3152557994@gmail.com&subject=%E3%80%90%E6%95%B0%E5%88%9B%E5%BC%95%E6%93%8E%E5%B7%A5%E4%BD%9C%E5%AE%A4%E3%80%91App%2F%E5%B0%8F%E7%A8%8B%E5%BA%8F%2FMCP%E5%AE%9A%E5%88%B6%E5%92%A8%E8%AF%A2">✉️ 3152557994@qq.com</a>
-            <button class="btn" type="button" onclick="navigator.clipboard.writeText('3152557994');this.textContent='✅ 已复制 3152557994'">💬 复制微信/QQ 3152557994</button>
+        <div class="price-card featured">
+          <div>
+            <span class="badge" style="margin-bottom:8px;background:rgba(245,158,11,0.18);color:#fbbf24;border-color:rgba(245,158,11,0.45);">🔥 主力爆款 · 立省 $89/年</span>
+            <h3>Store Radar Pro 终身版</h3>
+            <div class="price-tag">$19 <small>一次性买断 · 国内特惠 ¥49</small></div>
+            <ul class="feat-list">
+              <li>✅ 解锁全量 iOS + Google Play 真实 IAP 周/月/年/买断档位表</li>
+              <li>✅ 解锁完整 1–3★ 差评聚类与中英文原话取证</li>
+              <li>✅ 输出 5 梯队 PPP 分国定价配方与 ASO 抢词标题钩子</li>
+              <li>✅ Ed25519 <code>OPC1.</code> 永久 Key（Worker + 本地 CLI + 网页通用）</li>
+            </ul>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <a class="btn btn-primary" href="https://creem.io/stores/replyradar" target="_blank" rel="noopener">💳 海外 Creem 付款 ($19 Once) →</a>
+            <button class="btn btn-amber" type="button" onclick="copyBuyGuide('pro')">💬 国内 ¥49 微信/QQ 3152557994 秒发 Key</button>
           </div>
         </div>
 
-        <div class="card">
-          <div style="font-weight:700;color:#34d399;margin-bottom:8px;">3. ☁️ 严选开发者基础设施推荐 &amp; 开源赞赏</div>
-          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px;">
-            出海开发者必备的 AWS Bedrock / Vertex AI 合规云赠金通道、固定住宅原生 ISP 网络指南，以及 GitHub Star 开源赞赏支持。
-          </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn" href="https://a3152557994-ship-it.github.io/claude-guard/#guides" target="_blank" rel="noopener">☁️ 合规云与网络指南</a>
-            <a class="btn" href="https://github.com/a3152557994-ship-it/store-radar-mcp" target="_blank" rel="noopener">⭐ GitHub Star</a>
+        <div class="price-card">
+          <div>
+            <span class="badge" style="margin-bottom:8px;">全站通卡 + 定制代发</span>
+            <h3>OPC 全套通卡 / App 代做</h3>
+            <div class="price-tag">$29 <small>/ ¥88 全站通卡 (p: "*")</small></div>
+            <ul class="feat-list">
+              <li>✅ 签发最高权限 <code>OPC1.</code> 通卡（通解本工作室全套开发者铲子）</li>
+              <li>✅ 适合一人公司 / 独立开发者矩阵立项批量跑词</li>
+              <li>✅ 另承接 iOS/macOS 原生买断制 App 4.3 合规上线、三端小程序定制</li>
+              <li>✅ 联系邮箱：<code>3152557994@qq.com</code> / <code>a3152557994@gmail.com</code></li>
+            </ul>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <a class="btn btn-primary" href="mailto:3152557994@qq.com?cc=a3152557994@gmail.com&subject=%5BStore%20Radar%20Pro%5D%20%E8%B4%AD%E4%B9%B0%20Pro%20%2F%20%E5%85%A8%E7%AB%99%E9%80%9A%E5%8D%A1">✉️ 邮件秒领激活码</a>
+            <button class="btn" type="button" onclick="copyBuyGuide('all')">📋 复制微信号 3152557994</button>
           </div>
         </div>
       </div>
@@ -418,51 +463,50 @@
 
   <footer>
     <div class="container">
-      <p>Store Radar MCP (`store-radar-mcp` v2.0) · 100% Free &amp; Open Source MIT · 数创引擎工作室：<a href="mailto:3152557994@qq.com">3152557994@qq.com</a> / <a href="mailto:a3152557994@gmail.com">a3152557994@gmail.com</a> · <a href="https://a3152557994-ship-it.github.io/opc-tools/">OPC 免费工具总站</a> · <a href="./llms.txt">llms.txt</a></p>
+      <p>Store Radar Pro (`store-radar-mcp` v2.1) · 数创引擎工作室：<a href="mailto:3152557994@qq.com">3152557994@qq.com</a> / <a href="mailto:a3152557994@gmail.com">a3152557994@gmail.com</a> · 微信/QQ：<code>3152557994</code> · <a href="./llms.txt">llms.txt</a></p>
     </div>
   </footer>
 
   <script>
+    const WORKER_ORIGIN = "https://store-radar-mcp.a3152557994.workers.dev";
     let currentLang = "zh";
     let currentIde = "remote";
     let currentNiche = "cn_prompter";
 
     const I18N = {
       zh: {
-        nav_hub: "定制代办 & 百宝箱",
-        hero_badge: "100% 免费免激活码开放 · 远程免安装 MCP Worker · 本地 npx stdio · Cursor / Antigravity",
-        hero_title: "别再盲目写代码：30 秒扒光 App Store & Google Play 竞品内购与 1–3★ 差评痛点",
-        hero_sub: "零重依赖双端选品引擎：同时抓取 Apple App Store（含真实 IAP 内购档位）与 Google Play（含安装量区间与 1–3★ 差评）。probe_keyword、compare_matrix 多词去重矩阵与 generate_battlecard 立项作战卡现已 100% 免费免码全量开放！",
-        cta_copy_mcp: "📋 一键复制免码 mcp.json 配置",
-        cta_github: "⭐ 查看开源仓库与 CLI 文档",
-        cta_custom: "🏢 App 上架定制与离线包",
-        mcp_card_title: "1. 一键免码接入 AI 编程 IDE (mcp.json)",
-        mcp_hint: "✅ 全部 3 个 MCP 工具（probe / compare / battlecard）均已免 Key 全免费开放！",
+        nav_pricing: "$19 / ¥49 解锁完整底牌",
+        hero_badge: "Free Opportunity Teaser + $19 / ¥49 终身买断 Pro · Remote HTTP MCP + npx stdio + REST",
+        hero_title: "Store Radar Pro v2.1 — 30 秒扒光 App Store & Google Play 竞品内购底牌与 1–3★ 差评漏洞",
+        hero_sub: "别再凭感觉写代码或每年白交 $108 Astro ASO / $430 Appfigures 月租。输入任意赛道词：免费实时测出 0–100 立项机会分与头号差评坑位；填入 OPC1. Pro Key 秒开真实周卡/年卡/买断底牌、全量差评原话与 ASO 抢词钩子。",
+        cta_scan: "🔍 立即免费实测赛道机会分",
+        cta_buy: "🔓 $19 / ¥49 终身买断 Pro Key",
+        cta_copy_mcp: "📋 复制 mcp.json 配置",
+        scanner_title: "🚀 实时双端选品探测台 & OPC1. Key 解锁（直连 Cloudflare Worker 实盘抓取）",
+        mcp_card_title: "1. 接入 AI IDE（自动注入你的 OPC1. Key）",
         btn_copy: "复制配置",
-        custom_paste_title: "🧪 粘贴任意 1–3★ 竞品差评实时聚类试玩",
-        custom_paste_desc: "每行一条差评（中英文皆可），体验本地痛点归因引擎：",
+        custom_paste_title: "🧪 粘贴任意 1–3★ 竞品差评本地试玩聚类",
+        custom_paste_desc: "每行一条差评（中英文皆可），实时查看痛点占比：",
         btn_run_cluster: "立即聚类分析 →",
-        preview_title: "2. 交互式差评作战卡预览 (Battlecard)",
-        opp_label: "立项机会评分 / Opportunity Score",
-        btn_copy_md: "📄 复制 Markdown 作战卡"
+        preview_title: "2. Free Teaser 与 Pro 作战卡效果预览",
+        opp_label: "立项机会评分 / Opportunity Score"
       },
       en: {
-        nav_hub: "Custom Dev & Offline Pack",
-        hero_badge: "100% Free & Open Source · Remote HTTP MCP Worker · Local npx stdio · Zero License Keys",
-        hero_title: "Validate Profitable App Store & Google Play Niches from Live IAP & 1–3★ Pain Points",
-        hero_sub: "Zero-dependency Dual-Store intelligence engine. Extracts live Apple IAP tiers, Google Play installs & 1–3★ negative reviews—all 3 MCP tools (probe, matrix & battlecard) unlocked 100% free.",
-        cta_copy_mcp: "📋 Copy Free mcp.json Config",
-        cta_github: "⭐ GitHub Repo & CLI Docs",
-        cta_custom: "🏢 Custom App Dev & Offline Vault",
-        mcp_card_title: "1. 1-Click Zero-Key AI IDE Setup (mcp.json)",
-        mcp_hint: "✅ All 3 MCP tools (probe / compare / battlecard) unlocked 100% free!",
-        btn_copy: "Copy Snippet",
-        custom_paste_title: "🧪 Live 1–3★ Review Clustering Sandbox",
-        custom_paste_desc: "Paste negative reviews (one per line, EN or ZH) to test pain-point clustering:",
-        btn_run_cluster: "Cluster Pain Points →",
-        preview_title: "2. Interactive Commercial Battlecard Preview",
-        opp_label: "Opportunity Score",
-        btn_copy_md: "📄 Copy Battlecard Markdown"
+        nav_pricing: "Unlock Pro ($19 Once)",
+        hero_badge: "Free Opportunity Teaser + $19 Lifetime Pro · Remote HTTP MCP + npx stdio + REST",
+        hero_title: "Store Radar Pro v2.1 — Expose Live App Store & Google Play IAP Tiers & 1–3★ Vulnerabilities",
+        hero_sub: "Stop paying $108/yr for Astro ASO or $430/yr for Appfigures. Test any niche free for live 0-100 Opportunity Score & top complaint cluster; enter an OPC1. key to unlock full IAP matrices, verbatim quotes & ASO title hooks.",
+        cta_scan: "🔍 Test Niche Free Now",
+        cta_buy: "🔓 Buy Lifetime Pro ($19)",
+        cta_copy_mcp: "📋 Copy mcp.json Config",
+        scanner_title: "🚀 Live Dual-Store Scanner & OPC1. Key Unlock (Live Cloudflare Worker)",
+        mcp_card_title: "1. Connect AI IDE (Auto-Injects Your OPC1. Key)",
+        btn_copy: "Copy Config",
+        custom_paste_title: "🧪 Paste 1–3★ Reviews for Local Pain Clustering",
+        custom_paste_desc: "One review per line (EN or ZH):",
+        btn_run_cluster: "Cluster Now →",
+        preview_title: "2. Battlecard Preview (Free Teaser vs Pro)",
+        opp_label: "Opportunity Score"
       }
     };
 
@@ -470,7 +514,6 @@
       cn_prompter: {
         score: 88,
         verdict: "STRONG GO — 高评价量刚需 + 头部深陷「自动续费刺客」差评",
-        anchor: "建议切入打法：免登录零门槛开放核心工具获客 + 后端企业定制与增值服务变现",
         clusters: [
           { label: "订阅刺客 / 自动续费扣费 (Subscription Fatigue)", pct: 46 },
           { label: "录制闪退卡死 / 丢稿 (Crashes & Data Loss)", pct: 29 },
@@ -489,7 +532,6 @@
       us_habit: {
         score: 84,
         verdict: "STRONG GO — Proven Volume + Severe $60/yr Subscription Fatigue",
-        anchor: "Recommended Wedge: Local-First Free Core + Interactive Widgets & B2B Team Workflows",
         clusters: [
           { label: "Subscription Fatigue ($60/yr Paywall)", pct: 48 },
           { label: "Broken iCloud/Watch Sync & Lost Streaks", pct: 31 },
@@ -507,20 +549,44 @@
       }
     };
 
+    function getSavedKey() {
+      return (document.getElementById("opcKeyInput").value || "").trim();
+    }
+
+    function updateLicenseUi() {
+      const k = getSavedKey();
+      const badge = document.getElementById("licenseStatusBadge");
+      if (k.startsWith("OPC1.")) {
+        localStorage.setItem("store_radar_opc1_key", k);
+        badge.textContent = "🔓 已填入 OPC1. Key — 点击「实测作战卡」直出全量 Pro 底牌";
+        badge.style.color = "#34d399";
+      } else {
+        if (!k) localStorage.removeItem("store_radar_opc1_key");
+        badge.textContent = "🔒 当前：Free Teaser 模式（免费露机会分 + Top 2，解锁全表需 $19 / ¥49）";
+        badge.style.color = "#fbbf24";
+      }
+      renderMcpSnippet();
+    }
+
     function renderMcpSnippet() {
-      const snippets = {
-        remote: JSON.stringify({
-          mcpServers: {
-            "store-radar-remote": {
-              url: "https://store-radar-mcp.a3152557994.workers.dev/mcp"
-            }
+      const k = getSavedKey();
+      const remoteObj = {
+        mcpServers: {
+          "store-radar-pro": {
+            url: WORKER_ORIGIN + "/mcp",
+            ...(k ? { headers: { Authorization: "Bearer " + k } } : {})
           }
-        }, null, 2),
+        }
+      };
+      const stdioEnv = k ? { env: { STORE_RADAR_LICENSE_KEY: k } } : {};
+      const snippets = {
+        remote: JSON.stringify(remoteObj, null, 2),
         cursor: JSON.stringify({
           mcpServers: {
             "store-radar": {
               command: "npx",
-              args: ["-y", "github:a3152557994-ship-it/store-radar-mcp"]
+              args: ["-y", "github:a3152557994-ship-it/store-radar-mcp"],
+              ...stdioEnv
             }
           }
         }, null, 2),
@@ -528,27 +594,65 @@
           mcpServers: {
             "store-radar-mcp": {
               command: "npx",
-              args: ["-y", "github:a3152557994-ship-it/store-radar-mcp"]
+              args: ["-y", "github:a3152557994-ship-it/store-radar-mcp"],
+              ...stdioEnv
             }
           }
         }, null, 2),
-        cli: `# 1. Free Dual-Store (App Store + Google Play) Probe\nnpx github:a3152557994-ship-it/store-radar-mcp probe --platform both --country us --keywords "habit tracker"\n\n# 2. Free Multi-Keyword Commercial Battlecard (Zero License Key Required)\nnpx github:a3152557994-ship-it/store-radar-mcp battlecard --platform both --country us --keywords "habit tracker,daily routine"`
+        cli: `# 1. Free Teaser Check\nnpx github:a3152557994-ship-it/store-radar-mcp battlecard --platform both --country us --keywords "shift work calendar"\n\n# 2. Activate Pro Lifetime Key ($19 / ¥49)\nnpx github:a3152557994-ship-it/store-radar-mcp activate ${k || "<OPC1_LICENSE_KEY>"}`
       };
       document.getElementById("mcpCodeBlock").textContent = snippets[currentIde];
+    }
+
+    async function runLiveScan() {
+      const kwRaw = document.getElementById("scanKeywords").value.trim();
+      const country = document.getElementById("scanCountry").value;
+      const platform = document.getElementById("scanPlatform").value;
+      const key = getSavedKey();
+      const btn = document.getElementById("btnRunLiveScan");
+      const box = document.getElementById("liveScanResultBox");
+      const out = document.getElementById("liveScanOutput");
+      if (!kwRaw) return;
+      const keywords = kwRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      btn.disabled = true;
+      btn.textContent = "⏳ 正在抓取双端商店...";
+      box.style.display = "block";
+      out.textContent = "Connecting to Cloudflare Worker Remote MCP API...";
+
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (key) headers.Authorization = "Bearer " + key;
+        const resp = await fetch(WORKER_ORIGIN + "/api/v1/battlecard", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ keywords, country, platform })
+        });
+        const json = await resp.json();
+        if (!json.ok) {
+          out.textContent = "Error: " + (json.error || "Unknown error");
+        } else {
+          const badgeText = json.tier === "pro"
+            ? "✅ [PRO UNLOCKED — 全量 IAP 定价 + 差评原话 + ASO 钩子]\n\n"
+            : "🔒 [FREE TEASER — 已实测机会分与 Top 2；输入 OPC1. Pro Key 解锁全部底牌]\n\n";
+          out.textContent = badgeText + (json.data?.markdown || JSON.stringify(json.data, null, 2));
+        }
+      } catch (e) {
+        out.textContent = "Network Error: " + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⚡ 实测作战卡";
+      }
     }
 
     function renderBattlecard(data) {
       document.getElementById("oppScore").innerHTML = `${data.score}<span style="font-size:0.95rem;color:var(--muted);">/100</span>`;
       document.getElementById("verdictText").textContent = data.verdict;
-      document.getElementById("anchorAdvice").textContent = "💡 " + data.anchor;
-
       document.getElementById("clusterBars").innerHTML = data.clusters.map(c => `
         <div class="bar-row">
           <div class="bar-label"><span>${c.label}</span><strong>${c.pct}%</strong></div>
           <div class="bar-track"><div class="bar-fill" style="width:${c.pct}%"></div></div>
         </div>
       `).join("");
-
       document.getElementById("compTableBody").innerHTML = data.competitors.map(app => `
         <tr>
           <td><strong>${app.name}</strong></td>
@@ -557,10 +661,7 @@
           <td style="color:#fbbf24;font-weight:700;">${app.vuln}</td>
         </tr>
       `).join("");
-
-      document.getElementById("quotesContainer").innerHTML = data.quotes.map(q => `
-        <div class="quote-box">${q}</div>
-      `).join("");
+      document.getElementById("quotesContainer").innerHTML = data.quotes.map(q => `<div class="quote-box">${q}</div>`).join("");
     }
 
     function runCustomCluster() {
@@ -589,11 +690,10 @@
 
       renderBattlecard({
         score: Math.min(95, 72 + lines.length * 4),
-        verdict: `CUSTOM CLUSTER (${lines.length} Verbatim Reviews Analyzed Locally)`,
-        anchor: currentLang === "zh" ? "定制切入点：免登录本地优先获客 + 后端增值服务变现" : "Recommended Wedge: Local-First Free Core + Value-Add Services",
+        verdict: `CUSTOM CLUSTER (${lines.length} Reviews Analyzed Locally)`,
         clusters,
         competitors: PRESETS[currentNiche].competitors,
-        quotes: lines.slice(0, 2).map(l => `1–2★ Custom Sample: “${l.slice(0, 110)}”`)
+        quotes: lines.slice(0, 2).map(l => `1–2★ Sample: “${l.slice(0, 110)}”`)
       });
     }
 
@@ -601,16 +701,15 @@
       const code = document.getElementById("mcpCodeBlock").textContent;
       navigator.clipboard.writeText(code);
       const fb = document.getElementById("copyFeedback");
-      fb.textContent = currentLang === "zh" ? "✅ 已复制到剪贴板！免任何 Key 直接粘贴进 mcp.json 即可。" : "✅ Copied zero-key config to clipboard!";
+      fb.textContent = "✅ 已复制 mcp.json！";
       fb.style.color = "#34d399";
     }
 
-    function copyBattlecardMarkdown() {
-      const p = PRESETS[currentNiche];
-      const md = `# Store Radar Battlecard (${currentNiche})\n- Opportunity Score: ${p.score}/100 (${p.verdict})\n- ${p.anchor}\n\n## Top Pain Clusters\n` +
-        p.clusters.map(c => `- ${c.label}: ${c.pct}%`).join("\n") +
-        `\n\n## Verbatim Quotes\n` + p.quotes.map(q => `> ${q}`).join("\n");
-      navigator.clipboard.writeText(md);
+    function copyBuyGuide(tier) {
+      navigator.clipboard.writeText("3152557994");
+      alert(tier === "pro"
+        ? "已复制微信号/QQ：3152557994\n添加备注「StoreRadar ¥49买断」，付款后秒发 OPC1. 永久激活码！"
+        : "已复制微信号/QQ：3152557994\n添加备注「OPC 全站通卡 ¥88」或 App 定制。");
     }
 
     function applyLang() {
@@ -625,6 +724,7 @@
       currentLang = currentLang === "zh" ? "en" : "zh";
       applyLang();
     });
+    document.getElementById("opcKeyInput").addEventListener("input", updateLicenseUi);
 
     document.querySelectorAll("#ideTabs .tab").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -644,7 +744,9 @@
       });
     });
 
-    renderMcpSnippet();
+    const saved = localStorage.getItem("store_radar_opc1_key");
+    if (saved) document.getElementById("opcKeyInput").value = saved;
+    updateLicenseUi();
     renderBattlecard(PRESETS[currentNiche]);
   </script>
 </body>

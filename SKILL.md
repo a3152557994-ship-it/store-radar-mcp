@@ -1,55 +1,57 @@
 ---
 name: app-store-competitor-radar
-description: Live dual-store Apple App Store & Google Play competitor research, real In-App Purchase pricing matrix, install volume estimation, and 1-3 star pain-point clustering via remote Streamable HTTP MCP or zero-auth REST API. Use when doing iOS/Android ASO, competitor pricing audits, app idea validation, or building subscription alternatives.
+description: Live dual-store Apple App Store & Google Play competitor research, real In-App Purchase pricing matrix, install volume estimation, and 1-3 star pain-point clustering via remote Streamable HTTP MCP or REST API. Free Opportunity Teaser without key; unlocks full IAP tiers & verbatim battlecards with an OPC1. Pro key ($19 / ¥49 lifetime).
 ---
 
-# Store Radar (`app-store-competitor-radar`)
+# Store Radar Pro (`app-store-competitor-radar`)
 
-Live iOS App Store + Google Play dual-store market intelligence engine (100% free via remote HTTP MCP & REST API — zero API key required).
+Live iOS App Store + Google Play dual-store market intelligence engine (Free Opportunity Teaser with zero key; **$19 / ¥49 Lifetime `OPC1.` Pro key** unlocks full IAP matrices, clustered 1–3★ verbatim quotes, PPP pricing & ASO hooks — saving `$89/yr` vs `$108/yr` Astro ASO).
 
 ## Option A: Connect Remote MCP Server (Recommended)
-
-Add to Cursor / Claude / Antigravity / MCP client config:
 
 ```json
 {
   "mcpServers": {
-    "store-radar": {
+    "store-radar-pro": {
       "type": "streamable-http",
-      "url": "https://store-radar-mcp.a3152557994.workers.dev/mcp"
+      "url": "https://store-radar-mcp.a3152557994.workers.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer OPC1.OPTIONAL_PRO_KEY"
+      }
     }
   }
 }
 ```
 
 Tools exposed (`readOnlyHint: true`):
-- `probe_dual_store`: Live iOS + Google Play search, IAP tiers (`weekly`/`monthly`/`yearly`/`lifetime`), installs, and filtered 1-3 star reviews for one keyword.
-- `compare_dual_store_matrix`: Deduplicated multi-keyword pricing matrix + bilingual 1-3 star pain clustering.
-- `generate_commercial_battlecard`: Full Markdown Commercial Battlecard with 0-100 Opportunity Score, ASO title hooks, and verbatim complaints.
+- `probe_dual_store`: Live iOS + Google Play probe (`Free Teaser`: Top 3 summaries; `Pro`: full IAP tiers & all 1–3★ reviews).
+- `compare_dual_store_matrix`: Deduplicated multi-keyword matrix (`Free Teaser`: Top 2 + #1 cluster; `Pro`: full matrix & clusters).
+- `generate_commercial_battlecard`: Dual-store Battlecard (`Free Teaser`: live 0–100 Opportunity Score + #1 cluster; `Pro`: full IAP table, verbatim quotes, PPP pricing & ASO title hooks).
 
-## Option B: Call Zero-Key REST Endpoints Directly
+## Option B: REST Endpoints (Teaser or Pro Bearer Key)
 
 ```bash
-# 1. Single-keyword dual-store probe
-curl -s -X POST "https://store-radar-mcp.a3152557994.workers.dev/api/v1/probe" \
-  -H "Content-Type: application/json" \
-  -d '{"keyword":"invoice maker","country":"us","platform":"both","limit":4,"include_iap":true}'
-
-# 2. Multi-keyword commercial battlecard
+# 1. Free Opportunity Score Teaser (no key required)
 curl -s -X POST "https://store-radar-mcp.a3152557994.workers.dev/api/v1/battlecard" \
   -H "Content-Type: application/json" \
+  -d '{"keywords":["shift work calendar","nurse schedule"],"country":"us","platform":"both"}'
+
+# 2. Full Pro Battlecard (with OPC1. Pro key)
+curl -s -X POST "https://store-radar-mcp.a3152557994.workers.dev/api/v1/battlecard" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer OPC1.YOUR_PRO_KEY" \
   -d '{"keywords":["shift work calendar","nurse schedule"],"country":"us","platform":"both"}'
 ```
 
 ## Option C: Local CLI (`stdio` MCP)
 
 ```bash
-npx -y github:a3152557994-ship-it/store-radar-mcp probe --country us --platform both --keywords "teleprompter"
+npx -y github:a3152557994-ship-it/store-radar-mcp activate <OPC1_PRO_KEY>
+npx -y github:a3152557994-ship-it/store-radar-mcp battlecard --country us --platform both --keywords "teleprompter"
 ```
 
-## Custom Competitor Scraping & iOS/Android Build Services
+## Pricing & Unlock (`$19` / `¥49` Lifetime Buyout)
 
-Need private batch ASO intelligence pipelines, automated competitor monitoring, or a fast native iOS buyout app shipped to compete against subscription incumbents?
-- Web Playground: https://a3152557994-ship-it.github.io/store-radar-mcp/
-- Apify Actor: https://apify.com/radarlabs_dev
-- Contact (Yang He / 数创引擎): `a3152557994@gmail.com` · `3152557994@qq.com`
+- Interactive Web Scanner & Pro Key Unlock: https://a3152557994-ship-it.github.io/store-radar-mcp/
+- Overseas Checkout (Creem): https://creem.io/stores/replyradar
+- Direct Support / Custom App Engineering (数创引擎工作室): `a3152557994@gmail.com` · `3152557994@qq.com` · WeChat/QQ `3152557994`

@@ -1,6 +1,6 @@
 {
   "name": "store-radar-mcp",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Zero-dependency Dual-Store (iOS App Store + Google Play) MCP Server, Cloudflare Worker, Apify Actor & CLI for competitor pricing, real IAP tiers, 1-3★ pain-point clustering, and commercial battlecards.",
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
   },
   "exports": {
     ".": "./src/radar.mjs",
+    "./teaser": "./src/teaser.mjs",
     "./license": "./src/license.mjs",
     "./license-web": "./src/license-web.mjs",
     "./google-play": "./src/google-play.mjs",

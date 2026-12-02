@@ -16,6 +16,12 @@
 
 import { probeKeyword, compareMatrix, generateBattlecard } from "../src/radar.mjs";
 import {
+  buildProbeTeaser,
+  buildMatrixTeaser,
+  buildBattlecardTeaser,
+  DEFAULT_CHECKOUT_URL,
+} from "../src/teaser.mjs";
+import {
   verifyProEntitlement,
   verifyCreemWebhookSignature,
   mintOpc1LicenseWeb,
@@ -23,9 +29,8 @@ import {
 } from "../src/license-web.mjs";
 
 const SERVER_NAME = "store-radar-mcp";
-const SERVER_VERSION = "2.0.0";
+const SERVER_VERSION = "2.1.0";
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
-const FREE_PROBE_SUMMARY_LIMIT = 3;
 
 // In-isolate fallback map used alongside Cloudflare KV (`env.LICENSE_KV`) and Cache API
 const ISSUED_LICENSES_MEM = new Map();
@@ -43,11 +48,14 @@ const READ_ONLY_ANNOTATIONS = {
   openWorldHint: true,
 };
 
+const LICENSE_KEY_DESC =
+  "Optional OPC1. or Creem Pro license key. Omit for Free Teaser; pass key (or Authorization: Bearer <KEY> header) to unlock full IAP tiers, verbatim 1-3★ quotes & ASO hooks.";
+
 export const REMOTE_MCP_TOOLS = [
   {
     name: "probe_dual_store",
     description:
-      "[FREE] Live dual-store unredacted probe across Apple App Store and Google Play Store for a single keyword (100% free with zero license key required).",
+      "[FREE TEASER / PRO] Live dual-store probe across Apple App Store and Google Play Store for a single keyword. Free returns Top 3 competitor summaries + 1 complaint excerpt; pass OPC1. Pro key to unlock full IAP tiers & all reviews.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -57,7 +65,7 @@ export const REMOTE_MCP_TOOLS = [
         platform: { type: "string", enum: ["both", "ios", "android"], default: "both" },
         limit: { type: "number", description: "Top apps per store (1-6)", default: 4 },
         include_iap: { type: "boolean", description: "Fetch live Apple IAP pricing tiers", default: true },
-        license_key: { type: "string", description: "Optional legacy key (not required; 100% free)" },
+        license_key: { type: "string", description: LICENSE_KEY_DESC },
         use_fixture: { type: "boolean", description: "Use deterministic offline demo data", default: false },
       },
       required: ["keyword"],
@@ -66,7 +74,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "compare_dual_store_matrix",
     description:
-      "[FREE] Multi-keyword deduplicated iOS + Google Play competitor pricing/IAP matrix + bilingual 1-3★ negative review pain clustering. 100% free with zero license key required.",
+      "[FREE TEASER / PRO] Multi-keyword deduplicated iOS + Google Play matrix + bilingual 1-3★ negative review clustering. Free Teaser reveals Top 2 competitors & #1 pain cluster; Pro ($19 / ¥49 once) unlocks full matrix & verbatim quotes.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -76,7 +84,7 @@ export const REMOTE_MCP_TOOLS = [
         platform: { type: "string", enum: ["both", "ios", "android"], default: "both" },
         limit_per_keyword: { type: "number", default: 4 },
         include_iap: { type: "boolean", default: true },
-        license_key: { type: "string", description: "Optional legacy key (not required; 100% free)" },
+        license_key: { type: "string", description: LICENSE_KEY_DESC },
         use_fixture: { type: "boolean", default: false },
       },
       required: ["keywords"],
@@ -85,7 +93,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "generate_commercial_battlecard",
     description:
-      "[FREE] Generate a ready-to-ship Dual-Store (iOS + Google Play) Commercial Battlecard with 0-100 Opportunity Score, real IAP pricing tiers, clustered 1-3★ user complaints, monetization anchor, and ASO title hooks. 100% free.",
+      "[FREE TEASER / PRO] Generate a Dual-Store (iOS + Google Play) Commercial Battlecard. Free Teaser exposes real 0-100 Opportunity Score, verdict, Top 2 competitors & #1 complaint cluster; Pro ($19 / ¥49 once) unlocks exact IAP tiers, verbatim quotes, PPP pricing & ASO hooks.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -94,7 +102,7 @@ export const REMOTE_MCP_TOOLS = [
         country: { type: "string", default: "us" },
         platform: { type: "string", enum: ["both", "ios", "android"], default: "both" },
         include_iap: { type: "boolean", default: true },
-        license_key: { type: "string", description: "Optional legacy key (not required; 100% free)" },
+        license_key: { type: "string", description: LICENSE_KEY_DESC },
         use_fixture: { type: "boolean", default: false },
       },
       required: ["keywords"],
@@ -117,95 +125,24 @@ function extractRequestLicenseKey(request, bodyArgs = {}) {
   if (bodyArgs && typeof bodyArgs.license_key === "string" && bodyArgs.license_key.trim()) {
     return bodyArgs.license_key.trim();
   }
-  const xKey = request.headers.get("x-license-key");
+  const xKey = request?.headers?.get("x-license-key");
   if (xKey && xKey.trim()) return xKey.trim();
-  const auth = request.headers.get("authorization") || "";
+  const auth = request?.headers?.get("authorization") || "";
   if (/^Bearer\s+/i.test(auth)) {
     return auth.replace(/^Bearer\s+/i, "").trim();
   }
   return "";
 }
 
-function selectBalancedTopItems(competitors = [], maxItems = FREE_PROBE_SUMMARY_LIMIT) {
-  if (competitors.length <= maxItems) return competitors;
-  const ios = competitors.filter((c) => c.platform === "ios");
-  const android = competitors.filter((c) => c.platform === "android");
-  if (ios.length > 0 && android.length > 0) {
-    const picked = [];
-    let i = 0;
-    let a = 0;
-    while (picked.length < maxItems && (i < ios.length || a < android.length)) {
-      if (i < ios.length && picked.length < maxItems) picked.push(ios[i++]);
-      if (a < android.length && picked.length < maxItems) picked.push(android[a++]);
-    }
-    return picked;
-  }
-  return competitors.slice(0, maxItems);
-}
-
-/**
- * Cap unauthenticated `probe_dual_store` responses to top 3 concise competitor summaries
- * so scrapers cannot abuse the free probe endpoint to reconstruct full Pro battlecards.
- */
-function formatFreeProbeSummary(rawProbe, env = {}) {
-  const all = Array.isArray(rawProbe?.competitors) ? rawProbe.competitors : [];
-  const selected = selectBalancedTopItems(all, FREE_PROBE_SUMMARY_LIMIT);
-  const summarized = selected.map((c) => {
-    const firstNeg = Array.isArray(c.negativeReviews) && c.negativeReviews[0] ? c.negativeReviews[0] : null;
-    return {
-      platform: c.platform,
-      storeId: c.storeId,
-      name: c.name,
-      developer: c.developer,
-      formattedPrice: c.formattedPrice,
-      monetizationModel: c.monetizationModel,
-      iapRange: c.iapRange || null,
-      rating: c.rating,
-      ratingCount: c.ratingCount,
-      installs: c.installs || null,
-      vulnerabilityScore: c.vulnerabilityScore,
-      sampleNegativeExcerpt: firstNeg
-        ? `${firstNeg.rating}★ ${String(firstNeg.title || firstNeg.content || "").slice(0, 120)}`
-        : null,
-      url: c.url,
-    };
+async function checkWorkerEntitlement(request, bodyArgs = {}, env = {}) {
+  const key = extractRequestLicenseKey(request, bodyArgs);
+  return verifyProEntitlement(key, {
+    expectedProduct: PRODUCT_SLUG,
+    publicSpkiBase64: env.STORE_RADAR_PUBLIC_KEY_SPKI || undefined,
+    creemApiKey: env.CREEM_API_KEY,
+    creemBaseUrl: env.CREEM_API_BASE_URL,
+    fetcher: env.CREEM_FETCHER,
   });
-
-  const iosCount = summarized.filter((a) => a.platform === "ios").length;
-  const androidCount = summarized.filter((a) => a.platform === "android").length;
-  const truncatedCount = Math.max(0, all.length - summarized.length);
-  const checkoutUrl = env.CREEM_CHECKOUT_URL || "https://a3152557994-ship-it.github.io/store-radar-mcp/";
-
-  return {
-    keyword: rawProbe.keyword,
-    country: rawProbe.country,
-    platform: rawProbe.platform,
-    mode: rawProbe.mode,
-    tier: "free_summary",
-    freeSummaryLimit: FREE_PROBE_SUMMARY_LIMIT,
-    competitorCount: summarized.length,
-    totalDiscovered: all.length,
-    truncatedCount,
-    platformBreakdown: { ios: iosCount, android: androidCount },
-    ...(rawProbe.warnings ? { warnings: rawProbe.warnings } : {}),
-    competitors: summarized,
-    upgradeHint:
-      truncatedCount > 0
-        ? `Free probe returns top ${FREE_PROBE_SUMMARY_LIMIT} summaries (${truncatedCount} more competitors & full 1-3★ review clusters hidden). Unlock Pro ($19 / ¥68 buyout or ¥39 / $14.99 OPC All-Access): ${checkoutUrl}`
-        : `Pass an OPC1. Pro key to unlock multi-keyword compare_dual_store_matrix & generate_commercial_battlecard (${checkoutUrl}).`,
-  };
-}
-
-function buildRemotePaywallText(toolName, status, env = {}) {
-  const checkoutUrl = env.CREEM_CHECKOUT_URL || "https://a3152557994-ship-it.github.io/store-radar-mcp/";
-  return [
-    `🔒 Pro License Required for \`${toolName}\` (${status.reason})`,
-    "",
-    "Free tier includes `probe_dual_store` (top 3 competitor summaries across iOS App Store + Google Play).",
-    "Upgrade to Pro ($19 / ¥68 lifetime buyout or ¥39 / $14.99 OPC All-Access — instant Ed25519 OPC1. key delivery):",
-    `- Checkout: ${checkoutUrl}`,
-    "- Pass your key via `Authorization: Bearer <KEY>` header or `license_key` parameter.",
-  ].join("\n");
 }
 
 function resolveCreemPlan(obj = {}, eventType = "") {
@@ -279,7 +216,7 @@ function buildOpenApiSchema(origin) {
       "/api/v1/probe": {
         post: {
           operationId: "probeDualStore",
-          summary: "[FREE] Probe top 3 iOS & Google Play competitor summaries for one keyword",
+          summary: "[FREE TEASER / PRO] Probe iOS & Google Play competitors (Free: Top 3 teaser; Pro Bearer key: full IAP tiers & reviews)",
           requestBody: {
             required: true,
             content: {
@@ -288,13 +225,28 @@ function buildOpenApiSchema(origin) {
               },
             },
           },
-          responses: { "200": { description: "Structured competitor probe summary" } },
+          responses: { "200": { description: "Structured competitor probe (free_teaser or pro)" } },
+        },
+      },
+      "/api/v1/compare": {
+        post: {
+          operationId: "compareDualStoreMatrix",
+          summary: "[FREE TEASER / PRO] Multi-keyword matrix + pain clustering (Pro Bearer key unlocks full IAP matrix & quotes)",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: REMOTE_MCP_TOOLS[1].inputSchema,
+              },
+            },
+          },
+          responses: { "200": { description: "Competitor matrix (free_teaser or pro)" } },
         },
       },
       "/api/v1/battlecard": {
         post: {
           operationId: "generateCommercialBattlecard",
-          summary: "[PRO] Generate full Dual-Store Commercial Battlecard (requires Bearer license key)",
+          summary: "[FREE TEASER / PRO] Dual-Store Commercial Battlecard (Free: Opportunity Score + #1 cluster; Pro Bearer key: full battlecard)",
           requestBody: {
             required: true,
             content: {
@@ -303,7 +255,7 @@ function buildOpenApiSchema(origin) {
               },
             },
           },
-          responses: { "200": { description: "Markdown battlecard + structured summary" } },
+          responses: { "200": { description: "Markdown battlecard + structured summary (free_teaser or pro)" } },
         },
       },
       "/checkout/license": {
@@ -356,6 +308,8 @@ export async function handleRemoteMcpRpc(msg, request, env = {}) {
     if (method === "tools/call") {
       const name = params?.name;
       const args = params?.arguments || {};
+      const ent = await checkWorkerEntitlement(request, args, env);
+      const checkoutUrl = env.CREEM_CHECKOUT_URL || DEFAULT_CHECKOUT_URL;
 
       if (name === "probe_dual_store" || name === "probe_keyword") {
         const perStoreLimit = Math.min(Number(args.limit || 4), 6);
@@ -369,11 +323,15 @@ export async function handleRemoteMcpRpc(msg, request, env = {}) {
           use_fixture: Boolean(args.use_fixture),
         });
 
+        const payload = ent.active
+          ? { ...rawRes, tier: "pro", plan: ent.payload?.plan || "pro" }
+          : buildProbeTeaser(rawRes, checkoutUrl);
+
         return {
           jsonrpc: "2.0",
           id,
           result: {
-            content: [{ type: "text", text: JSON.stringify(rawRes, null, 2) }],
+            content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
             isError: false,
           },
         };
@@ -394,11 +352,14 @@ export async function handleRemoteMcpRpc(msg, request, env = {}) {
             includeIap: args.include_iap !== false,
             use_fixture: Boolean(args.use_fixture),
           });
+          const payload = ent.active
+            ? { ...matrix, tier: "pro", plan: ent.payload?.plan || "pro" }
+            : buildMatrixTeaser(matrix, checkoutUrl);
           return {
             jsonrpc: "2.0",
             id,
             result: {
-              content: [{ type: "text", text: JSON.stringify(matrix, null, 2) }],
+              content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
               isError: false,
             },
           };
@@ -412,13 +373,30 @@ export async function handleRemoteMcpRpc(msg, request, env = {}) {
           includeIap: args.include_iap !== false,
           use_fixture: Boolean(args.use_fixture),
         });
+        if (ent.active) {
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [
+                { type: "text", text: card.markdown },
+                {
+                  type: "text",
+                  text: JSON.stringify({ ...card.agentSummary, tier: "pro", plan: ent.payload?.plan || "pro" }, null, 2),
+                },
+              ],
+              isError: false,
+            },
+          };
+        }
+        const teaser = buildBattlecardTeaser(card, checkoutUrl);
         return {
           jsonrpc: "2.0",
           id,
           result: {
             content: [
-              { type: "text", text: card.markdown },
-              { type: "text", text: JSON.stringify(card.agentSummary, null, 2) },
+              { type: "text", text: teaser.markdown },
+              { type: "text", text: JSON.stringify(teaser.agentSummary, null, 2) },
             ],
             isError: false,
           },
@@ -515,6 +493,8 @@ export default {
     if (request.method === "POST" && pathname === "/api/v1/probe") {
       try {
         const body = await request.json();
+        const ent = await checkWorkerEntitlement(request, body, env);
+        const checkoutUrl = env.CREEM_CHECKOUT_URL || DEFAULT_CHECKOUT_URL;
         const rawResult = await probeKeyword({
           keyword: body.keyword,
           country: body.country || "us",
@@ -523,7 +503,16 @@ export default {
           includeIap: body.include_iap !== false,
           use_fixture: Boolean(body.use_fixture),
         });
-        return jsonResponse({ ok: true, tier: "free_open", data: rawResult });
+        if (ent.active) {
+          return jsonResponse({ ok: true, tier: "pro", plan: ent.payload?.plan || "pro", data: rawResult });
+        }
+        return jsonResponse({
+          ok: true,
+          tier: "free_teaser",
+          reason: ent.reason,
+          upgradeUrl: checkoutUrl,
+          data: buildProbeTeaser(rawResult, checkoutUrl),
+        });
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || String(err) }, 400);
       }
@@ -532,6 +521,8 @@ export default {
     if (request.method === "POST" && (pathname === "/api/v1/compare" || pathname === "/api/v1/battlecard")) {
       try {
         const body = await request.json();
+        const ent = await checkWorkerEntitlement(request, body, env);
+        const checkoutUrl = env.CREEM_CHECKOUT_URL || DEFAULT_CHECKOUT_URL;
         const params = {
           keywords: body.keywords,
           country: body.country || "us",
@@ -540,9 +531,30 @@ export default {
           includeIap: body.include_iap !== false,
           use_fixture: Boolean(body.use_fixture),
         };
-        const data =
-          pathname === "/api/v1/compare" ? await compareMatrix(params) : await generateBattlecard(params);
-        return jsonResponse({ ok: true, tier: "free_open", data });
+        if (pathname === "/api/v1/compare") {
+          const matrix = await compareMatrix(params);
+          if (ent.active) {
+            return jsonResponse({ ok: true, tier: "pro", plan: ent.payload?.plan || "pro", data: matrix });
+          }
+          return jsonResponse({
+            ok: true,
+            tier: "free_teaser",
+            reason: ent.reason,
+            upgradeUrl: checkoutUrl,
+            data: buildMatrixTeaser(matrix, checkoutUrl),
+          });
+        }
+        const card = await generateBattlecard(params);
+        if (ent.active) {
+          return jsonResponse({ ok: true, tier: "pro", plan: ent.payload?.plan || "pro", data: card });
+        }
+        return jsonResponse({
+          ok: true,
+          tier: "free_teaser",
+          reason: ent.reason,
+          upgradeUrl: checkoutUrl,
+          data: buildBattlecardTeaser(card, checkoutUrl),
+        });
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || String(err) }, 400);
       }

@@ -73,7 +73,7 @@ export function buildProbeTeaser(rawProbe = {}, checkoutUrl = DEFAULT_CHECKOUT_U
     competitors: summarized,
     upgradeUrl: checkoutUrl,
     upgradeHint:
-      `Found ${all.length} competitors (${truncatedCount} more hidden). Free Teaser shows top ${summarized.length} summaries only. Unlock full IAP price breakdown & all 1-3★ review clusters for $19 once (save $89/yr vs $108/yr Astro ASO) / ¥49 at ${checkoutUrl} — pass OPC1. key via Authorization: Bearer <KEY> or license_key.`,
+      `Found ${all.length} competitors (${truncatedCount} more hidden). Free Teaser shows top ${summarized.length} summaries only. Choose a plan at ${checkoutUrl}: $7 3-Day Sprint Trial (then $29/mo) · $39 Solo Pro Lifetime (50% OFF, saves $69 vs $108/yr Astro ASO, <$0.39/scan) · $129 Agency All-Access + White-Label (Instant Save $170). Pass OPC1. key via Authorization: Bearer <KEY> or license_key.`,
   };
 }
 
@@ -132,7 +132,7 @@ export function buildMatrixTeaser(matrix = {}, checkoutUrl = DEFAULT_CHECKOUT_UR
     },
     upgradeUrl: checkoutUrl,
     upgradeHint:
-      `Free Teaser shows Top 2 competitors & #1 complaint cluster only. Unlock full IAP price tiers, remaining ${Math.max(0, allCompetitors.length - topTwo.length)} competitors & verbatim 1-3★ quotes for $19 once / ¥49 at ${checkoutUrl} — pass OPC1. key via Authorization: Bearer <KEY> or license_key.`,
+      `Free Teaser shows Top 2 competitors & #1 complaint cluster only. Unlock full IAP price tiers, remaining ${Math.max(0, allCompetitors.length - topTwo.length)} competitors & verbatim 1-3★ quotes at ${checkoutUrl} ($7 3-Day Trial · $39 Solo Pro 50% OFF · $129 Agency Instant Save $170). Pass OPC1. key via Authorization: Bearer <KEY> or license_key.`,
   };
 }
 
@@ -169,7 +169,7 @@ export function buildBattlecardTeaser(card = {}, checkoutUrl = DEFAULT_CHECKOUT_
     `- **Sampled 1–3★ Verbatim Complaints**: ${matrix.painClustering?.totalNegativeReviews || 0} reviews`,
   );
   lines.push(
-    `- **Recommended Pricing Anchor**: 🔒 [PRO LOCKED — Unlock 5-Tier PPP Buyout Pricing Formula & Counter-Subscription Anchor ($19 Once vs $108/yr Astro ASO)]`,
+    `- **Recommended Pricing Anchor**: 🔒 [PRO LOCKED — Unlock 5-Tier PPP Buyout Pricing Formula & Counter-Subscription Anchor ($39 Lifetime 50% OFF vs $108/yr Astro ASO)]`,
   );
   lines.push("");
 
@@ -183,7 +183,7 @@ export function buildBattlecardTeaser(card = {}, checkoutUrl = DEFAULT_CHECKOUT_
       ? `${app.ratingCount.toLocaleString()} (${app.installs})`
       : (app.ratingCount || 0).toLocaleString();
     lines.push(
-      `| ${platBadge} | **${String(app.name || "").replace(/\|/g, "/")}** | 🔒 Pro Locked ($19 / ¥49) | ${app.rating}★ | ${scaleStr} | **${app.vulnerabilityScore}/100** |`,
+      `| ${platBadge} | **${String(app.name || "").replace(/\|/g, "/")}** | 🔒 Pro Locked ($7 Trial / $39 Pro) | ${app.rating}★ | ${scaleStr} | **${app.vulnerabilityScore}/100** |`,
     );
   }
   if (hiddenCount > 0) {
@@ -211,10 +211,10 @@ export function buildBattlecardTeaser(card = {}, checkoutUrl = DEFAULT_CHECKOUT_
   );
   lines.push("");
 
-  lines.push("## 3. Unlock Full Battlecard ($19 Lifetime / ¥49 · Save $89/yr vs $108/yr Astro ASO)");
+  lines.push("## 3. Unlock Full Battlecard (3 Plans · Save $69–$170 vs $108/yr Astro ASO)");
   lines.push("");
   lines.push(`- **Checkout & Instant Key**: ${checkoutUrl}`);
-  lines.push("- **Plans**: `$19` One-Time Lifetime (`¥49` 国内买断) · `$29` / `¥88` OPC All-Access Pass (`p: "*"`)");
+  lines.push("- **Plans**: `$7` 3-Day Sprint Trial (auto-renews `$29/mo`) · 🔥 **`$39` Solo Pro Lifetime** (`50% OFF` orig `$79`, `<$0.39/scan` · 国内 `¥69` 限时7折) · **`$129` Agency All-Access + White-Label** (`Instant Save $170` · 国内 `¥299` 直降¥300)");
   lines.push("- **How to Unlock**: Pass your `OPC1.` key via `Authorization: Bearer <OPC1_KEY>` header, `license_key` parameter, or `npx store-radar-mcp activate <OPC1_KEY>`.");
 
   const agentSummaryTeaser = {

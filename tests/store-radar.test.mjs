@@ -430,7 +430,7 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   const healthRes = await worker.fetch(new Request("https://radar.example.workers.dev/health"), {});
   assert.equal(healthRes.status, 200);
   const healthJson = await healthRes.json();
-  assert.equal(healthJson.version, "2.1.0");
+  assert.equal(healthJson.version, "2.2.0");
 
   // 2. MCP tools/list includes 2026 safety annotations
   const listReq = new Request("https://radar.example.workers.dev/mcp", {
@@ -612,4 +612,58 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
     workerEnv,
   );
   assert.equal(badHook.status, 401);
+
+  // 7. Creem `subscription.trialing` issues 4-day OPC1. key & Agency All-Access issues wildcard `p: "*"`
+  const trialPayload = JSON.stringify({
+    id: "evt_trial_2002",
+    eventType: "subscription.trialing",
+    object: {
+      id: "chk_trial_456",
+      order: { id: "ord_trial_456" },
+      product: { name: "Store Radar 3-Day Sprint Trial ($7 -> $29/mo)" },
+      customer: { email: "trialer@indie.dev" },
+    },
+  });
+  const trialSig = crypto.createHmac("sha256", secret).update(trialPayload).digest("hex");
+  const trialRes = await (
+    await worker.fetch(
+      new Request("https://radar.example.workers.dev/webhooks/creem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "creem-signature": trialSig },
+        body: trialPayload,
+      }),
+      workerEnv,
+    )
+  ).json();
+  assert.equal(trialRes.issued, true);
+  assert.equal(trialRes.plan, "trial");
+  const verifiedTrial = verifyLicense(trialRes.license_key, "store-radar-mcp", whSpkiB64);
+  assert.equal(verifiedTrial.valid, true);
+  assert.ok(verifiedTrial.payload.exp > verifiedTrial.payload.iat);
+
+  const agencyPayload = JSON.stringify({
+    id: "evt_agency_3003",
+    eventType: "checkout.completed",
+    object: {
+      id: "chk_agency_789",
+      order: { id: "ord_agency_789" },
+      product: { name: "Agency All-Access Pass + White-Label" },
+      customer: { email: "founder@studio.dev" },
+    },
+  });
+  const agencySig = crypto.createHmac("sha256", secret).update(agencyPayload).digest("hex");
+  const agencyRes = await (
+    await worker.fetch(
+      new Request("https://radar.example.workers.dev/webhooks/creem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "creem-signature": agencySig },
+        body: agencyPayload,
+      }),
+      workerEnv,
+    )
+  ).json();
+  assert.equal(agencyRes.issued, true);
+  assert.equal(agencyRes.product, "*");
+  assert.equal(agencyRes.plan, "all-access");
+  assert.equal(verifyLicense(agencyRes.license_key, "store-radar-mcp", whSpkiB64).valid, true);
 });

@@ -29,7 +29,7 @@ import {
 } from "../src/license-web.mjs";
 
 const SERVER_NAME = "store-radar-mcp";
-const SERVER_VERSION = "2.1.0";
+const SERVER_VERSION = "2.2.0";
 const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
 
 // In-isolate fallback map used alongside Cloudflare KV (`env.LICENSE_KV`) and Cache API
@@ -147,9 +147,15 @@ async function checkWorkerEntitlement(request, bodyArgs = {}, env = {}) {
 
 function resolveCreemPlan(obj = {}, eventType = "") {
   const text = `${obj.product?.name || ""} ${obj.plan || ""} ${obj.billing_period || ""} ${eventType}`.toLowerCase();
-  if (/month|月/.test(text)) return "monthly";
-  if (/annual|year|年/.test(text)) return "annual";
-  return "lifetime";
+  if (eventType === "subscription.trialing" || /trial|sprint|3-day/.test(text)) {
+    return { product: PRODUCT_SLUG, plan: "trial", days: 4 };
+  }
+  if (/all-access|agency|bundle/.test(text)) {
+    return { product: "*", plan: "all-access", days: 0 };
+  }
+  if (/month|月/.test(text)) return { product: PRODUCT_SLUG, plan: "monthly", days: 35 };
+  if (/annual|year|年/.test(text)) return { product: PRODUCT_SLUG, plan: "annual", days: 370 };
+  return { product: PRODUCT_SLUG, plan: "lifetime", days: 0 };
 }
 
 async function getStoredLicenseRecord(env, keys = []) {
@@ -579,6 +585,7 @@ export default {
       const obj = event.object || event.data || {};
       const isPaidEvent =
         eventType === "checkout.completed" ||
+        eventType === "subscription.trialing" ||
         eventType === "subscription.paid" ||
         eventType === "order.paid";
 
@@ -598,6 +605,7 @@ export default {
               eventType,
               checkout_id: existing.checkout_id,
               order_id: existing.order_id,
+              product: existing.product,
               plan: existing.plan,
               license_key: existing.license_key,
             });
@@ -605,12 +613,13 @@ export default {
 
           if (privatePem) {
             const email = String(obj.customer?.email || obj.customer_email || "buyer@creem.io").trim();
-            const plan = resolveCreemPlan(obj, eventType);
+            const resolved = resolveCreemPlan(obj, eventType);
             const minted = await mintOpc1LicenseWeb(
               {
-                product: PRODUCT_SLUG,
+                product: resolved.product,
                 email,
-                plan,
+                plan: resolved.plan,
+                days: resolved.days,
                 orderRef: orderId || checkoutId,
               },
               privatePem,
@@ -619,10 +628,10 @@ export default {
               const record = {
                 ok: true,
                 found: true,
-                product: PRODUCT_SLUG,
+                product: resolved.product,
                 checkout_id: checkoutId || null,
                 order_id: orderId || null,
-                plan,
+                plan: resolved.plan,
                 email,
                 license_key: minted.token,
                 issued_at: new Date().toISOString(),
@@ -635,6 +644,7 @@ export default {
                 eventType,
                 checkout_id: record.checkout_id,
                 order_id: record.order_id,
+                product: record.product,
                 plan: record.plan,
                 license_key: record.license_key,
               });
@@ -678,15 +688,16 @@ export default {
           });
           if (r.ok) {
             const cData = await r.json();
-            if (cData.status === "completed" || cData.order?.status === "paid") {
+            if (cData.status === "completed" || cData.order?.status === "paid" || cData.subscription?.status === "trialing") {
               const resolvedOrderId = String(cData.order?.id || orderId || "").trim();
               const email = String(cData.customer?.email || "buyer@creem.io").trim();
-              const plan = resolveCreemPlan(cData, "checkout.completed");
+              const resolved = resolveCreemPlan(cData, cData.subscription?.status === "trialing" ? "subscription.trialing" : "checkout.completed");
               const minted = await mintOpc1LicenseWeb(
                 {
-                  product: PRODUCT_SLUG,
+                  product: resolved.product,
                   email,
-                  plan,
+                  plan: resolved.plan,
+                  days: resolved.days,
                   orderRef: resolvedOrderId || checkoutId,
                 },
                 privatePem,
@@ -695,10 +706,10 @@ export default {
                 record = await saveIssuedLicenseRecord(env, [checkoutId, resolvedOrderId], {
                   ok: true,
                   found: true,
-                  product: PRODUCT_SLUG,
+                  product: resolved.product,
                   checkout_id: checkoutId,
                   order_id: resolvedOrderId || null,
-                  plan,
+                  plan: resolved.plan,
                   email,
                   license_key: minted.token,
                   issued_at: new Date().toISOString(),

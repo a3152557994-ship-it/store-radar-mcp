@@ -1,6 +1,6 @@
 ---
 name: app-store-competitor-radar
-description: Live dual-store Apple App Store & Google Play competitor research, real In-App Purchase pricing matrix, install volume estimation, and 1-3 star pain-point clustering via remote Streamable HTTP MCP or REST API. Free Opportunity Teaser without key; unlocks full IAP tiers & verbatim battlecards with an OPC1. Pro key ($19 / ¥49 lifetime).
+description: Live dual-store Apple App Store & Google Play competitor research, real In-App Purchase pricing matrix, install volume estimation, and 1-3 star pain-point clustering via remote Streamable HTTP MCP or REST API. Free Opportunity Teaser without key; unlocks full IAP tiers & verbatim battlecards with an OPC1. key ($7 3-Day Trial, $39 Lifetime 50% OFF, or $129 Agency White-Label).
 ---
 
 # Store Radar Pro (`app-store-competitor-radar`)

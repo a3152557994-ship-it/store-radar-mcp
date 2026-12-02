@@ -94,14 +94,20 @@ export function buildMatrixTeaser(matrix = {}, checkoutUrl = DEFAULT_CHECKOUT_UR
   }));
 
   const allClusters = Array.isArray(matrix.painClustering?.clusters) ? matrix.painClustering.clusters : [];
-  const topCluster = allClusters[0]
+  const topRaw = allClusters[0];
+  const topClusterLabel = topRaw
+    ? topRaw.label ||
+      (matrix.country === "cn" ? topRaw.labelZh || topRaw.labelEn : topRaw.labelEn || topRaw.labelZh) ||
+      topRaw.id
+    : null;
+  const topCluster = topRaw
     ? [
         {
-          id: allClusters[0].id,
-          label: allClusters[0].label,
-          sharePercent: allClusters[0].sharePercent,
-          count: allClusters[0].count,
-          affectedAppCount: allClusters[0].affectedAppCount,
+          id: topRaw.id,
+          label: topClusterLabel,
+          sharePercent: topRaw.sharePercent,
+          count: topRaw.count,
+          affectedAppCount: topRaw.affectedAppCount,
           sampleQuotes: ["🔒 Verbatim 1–3★ user quotes locked in Free Teaser"],
         },
       ]
@@ -190,8 +196,12 @@ export function buildBattlecardTeaser(card = {}, checkoutUrl = DEFAULT_CHECKOUT_
   lines.push("## 2. Clustered 1–3★ Pain Points & Verbatim User Quotes");
   lines.push("");
   if (topCluster) {
+    const clusterHeadline =
+      topCluster.label ||
+      (matrix.country === "cn" ? topCluster.labelZh || topCluster.labelEn : topCluster.labelEn || topCluster.labelZh) ||
+      topCluster.id;
     lines.push(
-      `- **#1 Complaint Cluster**: **${topCluster.label}** — **${topCluster.sharePercent}%** (${topCluster.count} complaints across ${topCluster.affectedAppCount} apps)`,
+      `- **#1 Complaint Cluster**: **${clusterHeadline}** — **${topCluster.sharePercent}%** (${topCluster.count} complaints across ${topCluster.affectedAppCount} apps)`,
     );
   } else {
     lines.push("- **#1 Complaint Cluster**: None detected in sample");

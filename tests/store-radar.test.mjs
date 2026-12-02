@@ -249,6 +249,7 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
     assert.equal(matrixData.competitors.length, 2);
     assert.match(matrixData.competitors[0].iapPricing, /Pro Locked/);
     assert.equal(matrixData.painClustering.clusters.length, 1);
+    assert.ok(matrixData.painClustering.clusters[0].label && !String(matrixData.painClustering.clusters[0].label).includes("undefined"));
 
     // 5. `generate_battlecard` without key returns Free Teaser with Opportunity Score but locked IAP & quotes
     sendRpc({
@@ -269,6 +270,7 @@ test("MCP JSON-RPC 2.0 stdio server handles initialize, tools/list, and tools/ca
     assert.match(freeBattleRes.result.content[0].text, /FREE TEASER/);
     assert.match(freeBattleRes.result.content[0].text, /Opportunity Score/);
     assert.match(freeBattleRes.result.content[0].text, /PRO LOCKED/);
+    assert.doesNotMatch(freeBattleRes.result.content[0].text, /\bundefined\b/);
     assert.doesNotMatch(freeBattleRes.result.content[0].text, /## 3\. Suggested ASO/);
     const freeSummary = JSON.parse(freeBattleRes.result.content[1].text);
     assert.equal(freeSummary.tier, "free_teaser");

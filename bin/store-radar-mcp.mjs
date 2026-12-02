@@ -25,7 +25,7 @@ import { activateLicense, getLicenseStatus, PRODUCT_SLUG } from "../src/license.
 import { verifyProEntitlement } from "../src/license-web.mjs";
 
 const SERVER_NAME = "store-radar-mcp";
-const SERVER_VERSION = "2.1.0";
+const SERVER_VERSION = "2.2.0";
 const DEFAULT_PROTOCOL_VERSION = "2024-11-05";
 
 const READ_ONLY_ANNOTATIONS = {
@@ -66,7 +66,7 @@ export const MCP_TOOLS = [
   {
     name: "compare_matrix",
     description:
-      "[FREE TEASER / PRO] Multi-keyword deduplicated dual-store (iOS + Google Play) competitor pricing/IAP matrix + bilingual 1-3★ pain clustering. Free Teaser exposes Top 2 competitors & #1 pain cluster; Pro ($19 / ¥49 once) unlocks full data.",
+      "[FREE TEASER / PRO] Multi-keyword deduplicated dual-store (iOS + Google Play) competitor pricing/IAP matrix + bilingual 1-3★ pain clustering. Free Teaser exposes Top 2 competitors & #1 pain cluster; Pro ($7 3-Day Trial / $39 Lifetime 50% OFF / $129 Agency) unlocks full data.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -94,7 +94,7 @@ export const MCP_TOOLS = [
   {
     name: "generate_battlecard",
     description:
-      "[FREE TEASER / PRO] Generate a Dual-Store (iOS + Google Play) Commercial Battlecard. Free Teaser reveals Opportunity Score (0-100), Top 2 competitors & #1 cluster; Pro ($19 / ¥49 once) unlocks exact IAP tiers, verbatim quotes, PPP pricing & ASO hooks.",
+      "[FREE TEASER / PRO] Generate a Dual-Store (iOS + Google Play) Commercial Battlecard. Free Teaser reveals Opportunity Score (0-100), Top 2 competitors & #1 cluster; Pro ($7 3-Day Trial / $39 Lifetime 50% OFF / $129 Agency) unlocks exact IAP tiers, verbatim quotes, PPP pricing & ASO hooks.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",

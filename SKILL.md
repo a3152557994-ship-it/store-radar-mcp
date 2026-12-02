@@ -5,7 +5,7 @@ description: Live dual-store Apple App Store & Google Play competitor research, 
 
 # Store Radar Pro (`app-store-competitor-radar`)
 
-Live iOS App Store + Google Play dual-store market intelligence engine (Free Opportunity Teaser with zero key; **$19 / ¥49 Lifetime `OPC1.` Pro key** unlocks full IAP matrices, clustered 1–3★ verbatim quotes, PPP pricing & ASO hooks — saving `$89/yr` vs `$108/yr` Astro ASO).
+Live iOS App Store + Google Play dual-store market intelligence engine (Free Opportunity Teaser with zero key; **$7 3-Day Sprint Trial -> $29/mo**, **$39 / ¥69 Solo Pro Lifetime `50% OFF`**, or **$129 / ¥299 Agency All-Access + White-Label** `OPC1.` key unlocks full IAP matrices, clustered 1–3★ verbatim quotes, PPP pricing & ASO hooks — saving `$69/yr` vs `$108/yr` Astro ASO).
 
 ## Option A: Connect Remote MCP Server (Recommended)
 
@@ -50,7 +50,7 @@ npx -y github:a3152557994-ship-it/store-radar-mcp activate <OPC1_PRO_KEY>
 npx -y github:a3152557994-ship-it/store-radar-mcp battlecard --country us --platform both --keywords "teleprompter"
 ```
 
-## Pricing & Unlock (`$19` / `¥49` Lifetime Buyout)
+## Pricing & Unlock ($7 Trial · $39 / ¥69 Lifetime 50% OFF · $129 Agency)
 
 - Interactive Web Scanner & Pro Key Unlock: https://a3152557994-ship-it.github.io/store-radar-mcp/
 - Overseas Checkout (Creem): https://creem.io/stores/replyradar

@@ -1,5 +1,5 @@
 /**
- * High-converting "Teaser + Paywall" redaction utilities for Store Radar Pro v2.1.
+ * High-converting "Teaser + Paywall" redaction utilities for Store Radar Pro v2.2.
  * Zero Node-only dependencies — runs identically in Cloudflare Workers, Edge runtimes, and Node >=20.
  */
 
@@ -90,7 +90,7 @@ export function buildMatrixTeaser(matrix = {}, checkoutUrl = DEFAULT_CHECKOUT_UR
     rating: c.rating,
     ratingCount: c.ratingCount,
     vulnerabilityScore: c.vulnerabilityScore,
-    iapPricing: "🔒 Pro Locked ($19 / ¥49 Once)",
+    iapPricing: "🔒 Pro Locked ($7 Trial / $39 Solo Pro)",
   }));
 
   const allClusters = Array.isArray(matrix.painClustering?.clusters) ? matrix.painClustering.clusters : [];

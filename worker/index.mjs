@@ -1,5 +1,5 @@
 /**
- * Store Radar Pro v2.1 — Cloudflare Worker Remote MCP Server (Streamable HTTP) + REST API + Creem Ed25519 Auto-License.
+ * Store Radar Pro v2.2 — Cloudflare Worker Remote MCP Server (Streamable HTTP) + REST API + Creem Ed25519 Auto-License.
  *
  * Endpoints:
  *   GET  /                    -> Service discovery & quick-connect snippets
@@ -74,7 +74,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "compare_dual_store_matrix",
     description:
-      "[FREE TEASER / PRO] Multi-keyword deduplicated iOS + Google Play matrix + bilingual 1-3★ negative review clustering. Free Teaser reveals Top 2 competitors & #1 pain cluster; Pro ($19 / ¥49 once) unlocks full matrix & verbatim quotes.",
+      "[FREE TEASER / PRO] Multi-keyword deduplicated iOS + Google Play matrix + bilingual 1-3★ negative review clustering. Free Teaser reveals Top 2 competitors & #1 pain cluster; Pro ($7 3-Day Trial / $39 Lifetime 50% OFF / $129 Agency) unlocks full matrix & verbatim quotes.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",
@@ -93,7 +93,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "generate_commercial_battlecard",
     description:
-      "[FREE TEASER / PRO] Generate a Dual-Store (iOS + Google Play) Commercial Battlecard. Free Teaser exposes real 0-100 Opportunity Score, verdict, Top 2 competitors & #1 complaint cluster; Pro ($19 / ¥49 once) unlocks exact IAP tiers, verbatim quotes, PPP pricing & ASO hooks.",
+      "[FREE TEASER / PRO] Generate a Dual-Store (iOS + Google Play) Commercial Battlecard. Free Teaser exposes real 0-100 Opportunity Score, verdict, Top 2 competitors & #1 complaint cluster; Pro ($7 3-Day Trial / $39 Lifetime 50% OFF / $129 Agency) unlocks exact IAP tiers, verbatim quotes, PPP pricing & ASO hooks.",
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: "object",

@@ -1,8 +1,10 @@
-# App Store & Google Play Competitor Pricing, IAP & 1–3★ Pain-Point Radar (MCP Ready)
+# App Store & Google Play Scraper: Reviews, IAP Pricing & Pain Radar (MCP Ready)
 
 Stop dumping thousands of raw, messy app reviews into spreadsheets or burning LLM tokens on dumb review scrapers.
 
-**Store Radar Dual-Store Intel** queries **Apple App Store (iOS)** AND **Google Play (Android)** simultaneously in seconds — extracting **real In-App Purchase (IAP) pricing tiers**, installs, star-filtered **1–3★ negative reviews**, and clustering them into a ready-to-ship **Commercial Battlecard** with a **0–100 Opportunity Score**.
+**Store Radar Dual-Store Intel (v2.2)** scrapes **Apple App Store (iOS)** AND **Google Play (Android)** simultaneously in seconds — extracting **real In-App Purchase (IAP) pricing tiers**, installs, star-filtered **1–3★ negative reviews**, and clustering them into a ready-to-ship **Commercial Battlecard** with a **0–100 Opportunity Score**.
+
+> **High-Volume or Unlimited Agency Access?** Run directly via our Remote Streamable HTTP MCP or web scanner: **$7 3-Day Sprint Trial** (then `$29/mo`), **$39 Solo Pro Lifetime (`50% OFF`)**, or **$129 Agency White-Label** (`Instant Save $170`) at https://a3152557994-ship-it.github.io/store-radar-mcp/.
 
 Designed natively for **indie app founders, ASO/growth marketers, product managers, and autonomous AI Agents (Claude, Cursor, ChatGPT via Apify MCP)**.
 
@@ -42,7 +44,7 @@ Connect this Actor directly to **Claude Desktop**, **Cursor**, or **Antigravity*
 {
   "mcpServers": {
     "apify": {
-      "url": "https://mcp.apify.com/?tools=YOUR_USERNAME/store-radar-dual-store-intel",
+      "url": "https://mcp.apify.com/?tools=radarlabs_dev/store-radar-apify-actor",
       "headers": {
         "Authorization": "Bearer YOUR_APIFY_TOKEN"
       }

@@ -1,8 +1,8 @@
 # App Store & Google Play Scraper: Reviews, IAP Pricing & Pain Radar (MCP Ready)
 
-Stop dumping thousands of raw, messy app reviews into spreadsheets or burning LLM tokens on dumb review scrapers.
+> **Stop paying $200–$500/month for Sensor Tower or Appfigures—and stop wasting 3 months building an app in a saturated niche where users have zero reason to switch.**
 
-**Store Radar Dual-Store Intel (v2.2)** scrapes **Apple App Store (iOS)** AND **Google Play (Android)** simultaneously in seconds — extracting **real In-App Purchase (IAP) pricing tiers**, installs, star-filtered **1–3★ negative reviews**, and clustering them into a ready-to-ship **Commercial Battlecard** with a **0–100 Opportunity Score**.
+Dumping thousands of raw reviews into spreadsheets hides the exact moment paying users rage-quit a rival app over surprise subscription traps, crashes, or paywall walls. **Store Radar Dual-Store Intel (v2.2)** scans **Apple App Store (iOS)** and **Google Play (Android)** side-by-side in seconds to expose competitors' real IAP pricing tiers and top 1–3★ churn complaints—delivering a ready-to-act **0–100 Opportunity Score & Commercial Battlecard** for **~$0.09 per 10-competitor niche audit**.
 
 > **High-Volume or Unlimited Agency Access?** Run directly via our Remote Streamable HTTP MCP or web scanner: **$7 3-Day Sprint Trial** (then `$29/mo`), **$39 Solo Pro Lifetime (`50% OFF`)**, or **$129 Agency White-Label** (`Instant Save $170`) at https://a3152557994-ship-it.github.io/store-radar-mcp/.
 

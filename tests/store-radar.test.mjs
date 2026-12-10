@@ -698,4 +698,87 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
     assert.equal(pJson.product, slug);
     assert.equal(verifyLicense(pJson.license_key, slug, whSpkiB64).valid, true);
   }
+
+  // 9. Regression tests for Showstopper A (unexpanded string product ID in GET /v1/checkouts)
+  //    and Showstopper B (Day-1 subscription.trialing -> Day-4 subscription.paid upgrading sub_... to 35-day monthly)
+  const fallbackEnv = {
+    ...workerEnv,
+    CREEM_API_KEY: "creem_test_key",
+    CREEM_FETCHER: async () =>
+      new Response(
+        JSON.stringify({
+          id: "ch_unexpanded_sp_99",
+          status: "completed",
+          product: "prod_endoEZgiSIJtztuKG5ObL", // unexpanded string ID!
+          order: { id: "ord_unexpanded_sp_99", status: "paid", product: "prod_endoEZgiSIJtztuKG5ObL" },
+          customer: { email: "fast-redirect@stylepeek.dev" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+  };
+  const fbRes = await (
+    await worker.fetch(
+      new Request("https://radar.example.workers.dev/checkout/license?checkout_id=ch_unexpanded_sp_99"),
+      fallbackEnv,
+    )
+  ).json();
+  assert.equal(fbRes.found, true);
+  assert.equal(fbRes.product, "stylepeek");
+  assert.equal(fbRes.plan, "lifetime");
+  assert.equal(verifyLicense(fbRes.license_key, "stylepeek", whSpkiB64).valid, true);
+
+  // Day 1: subscription.trialing on sub_sprint_001 -> 4-day trial
+  const subDay1 = JSON.stringify({
+    id: "evt_sub_day1",
+    eventType: "subscription.trialing",
+    object: {
+      id: "sub_sprint_001",
+      product: { id: "prod_2Yyxq1YOvF16BdMq13RriL", name: "Store Radar Pro — 3-Day Sprint Trial", billing_period: "every-month" },
+      customer: { email: "sub@indie.dev" },
+    },
+  });
+  const subDay1Json = await (
+    await worker.fetch(
+      new Request("https://radar.example.workers.dev/webhooks/creem", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "creem-signature": crypto.createHmac("sha256", secret).update(subDay1).digest("hex"),
+        },
+        body: subDay1,
+      }),
+      workerEnv,
+    )
+  ).json();
+  assert.equal(subDay1Json.plan, "trial");
+
+  // Day 4: subscription.paid on same sub_sprint_001 -> must upgrade to 35-day monthly token (NOT return cached 4-day trial!)
+  const subDay4 = JSON.stringify({
+    id: "evt_sub_day4",
+    eventType: "subscription.paid",
+    object: {
+      id: "sub_sprint_001",
+      product: { id: "prod_2Yyxq1YOvF16BdMq13RriL", name: "Store Radar Pro — 3-Day Sprint Trial", billing_period: "every-month" },
+      last_transaction: { id: "tx_day4_paid", order: "ord_day4_paid" },
+      customer: { email: "sub@indie.dev" },
+    },
+  });
+  const subDay4Json = await (
+    await worker.fetch(
+      new Request("https://radar.example.workers.dev/webhooks/creem", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "creem-signature": crypto.createHmac("sha256", secret).update(subDay4).digest("hex"),
+        },
+        body: subDay4,
+      }),
+      workerEnv,
+    )
+  ).json();
+  assert.equal(subDay4Json.issued, true);
+  assert.equal(subDay4Json.plan, "monthly");
+  const vDay4 = verifyLicense(subDay4Json.license_key, "store-radar-mcp", whSpkiB64);
+  assert.equal(vDay4.valid, true);
+  assert.ok(vDay4.payload.exp - vDay4.payload.iat >= 30 * 86400);
 });

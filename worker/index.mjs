@@ -145,17 +145,53 @@ async function checkWorkerEntitlement(request, bodyArgs = {}, env = {}) {
   });
 }
 
+const CREEM_LIVE_PRODUCT_MAP = {
+  prod_2Yyxq1YOvF16BdMq13RriL: { product: "store-radar-mcp", defaultPlan: "trial", defaultDays: 4 },
+  prod_7jddXN6TgUovCjF2GqmUce: { product: "store-radar-mcp", defaultPlan: "lifetime", defaultDays: 0 },
+  prod_7PbchAp3KNiMot36xzTu37: { product: "*", defaultPlan: "all-access", defaultDays: 0 },
+  prod_37NJ35WK94qeaMWXPrK9iA: { product: "stylepeek", defaultPlan: "trial", defaultDays: 4 },
+  prod_endoEZgiSIJtztuKG5ObL: { product: "stylepeek", defaultPlan: "lifetime", defaultDays: 0 },
+  prod_2MfY0OminYlzYFQc8SAouE: { product: "geo-doctor", defaultPlan: "trial", defaultDays: 4 },
+  prod_1sKCxLywSDAzsiO7N5Psq6: { product: "geo-doctor", defaultPlan: "lifetime", defaultDays: 0 },
+};
+
 function resolveCreemPlan(obj = {}, eventType = "") {
-  const text = `${obj.product?.name || ""} ${obj.plan || ""} ${obj.billing_period || ""} ${eventType}`.toLowerCase();
-  if (/all-access|agency|bundle|wildcard/.test(text)) {
+  const rawProd = obj.product;
+  const rawOrderProd = obj.order?.product;
+  const productId = String(
+    (typeof rawProd === "string" ? rawProd : rawProd?.id) ||
+      obj.product_id ||
+      (typeof rawOrderProd === "string" ? rawOrderProd : rawOrderProd?.id) ||
+      obj.items?.[0]?.product_id ||
+      "",
+  ).trim();
+  const mapped = CREEM_LIVE_PRODUCT_MAP[productId] || null;
+  const prodName = typeof rawProd === "object" && rawProd ? rawProd.name || "" : "";
+  const billingPeriod = String(
+    (typeof rawProd === "object" && rawProd ? rawProd.billing_period : "") || obj.billing_period || "",
+  ).toLowerCase();
+  const text = `${prodName} ${obj.plan || ""} ${billingPeriod} ${eventType}`.toLowerCase();
+
+  if (mapped?.product === "*" || /all-access|agency|bundle|wildcard/.test(text)) {
     return { product: "*", plan: "all-access", days: 0 };
   }
-  const targetProduct = /stylepeek/.test(text)
-    ? "stylepeek"
-    : /geo[\s-]*doctor/.test(text)
-      ? "geo-doctor"
-      : PRODUCT_SLUG;
-  if (eventType === "subscription.trialing" || /trial|sprint|3-day/.test(text)) {
+  const targetProduct =
+    mapped?.product ||
+    (/stylepeek/.test(text) ? "stylepeek" : /geo[\s-]*doctor/.test(text) ? "geo-doctor" : PRODUCT_SLUG);
+
+  if (eventType === "subscription.paid") {
+    if (/annual|year|every-year|年/.test(billingPeriod)) {
+      return { product: targetProduct, plan: "annual", days: 370 };
+    }
+    return { product: targetProduct, plan: "monthly", days: 35 };
+  }
+  if (eventType === "subscription.trialing") {
+    return { product: targetProduct, plan: "trial", days: 4 };
+  }
+  if (mapped) {
+    return { product: mapped.product, plan: mapped.defaultPlan, days: mapped.defaultDays };
+  }
+  if (/trial|sprint|3-day/.test(text)) {
     return { product: targetProduct, plan: "trial", days: 4 };
   }
   if (/month|every-month|月/.test(text)) return { product: targetProduct, plan: "monthly", days: 35 };
@@ -595,14 +631,26 @@ export default {
         eventType === "order.paid";
 
       if (isPaidEvent) {
-        const checkoutId = String(obj.id || obj.checkout_id || event.checkout_id || "").trim();
-        const orderId = String(obj.order?.id || obj.order_id || event.order_id || "").trim();
-        const orderKeys = [checkoutId, orderId].filter(Boolean);
+        const checkoutId = String(obj.checkout_id || event.checkout_id || obj.id || "").trim();
+        const subId = String(
+          (typeof obj.subscription === "string" ? obj.subscription : obj.subscription?.id) ||
+            (String(obj.id || "").startsWith("sub_") ? obj.id : "") ||
+            "",
+        ).trim();
+        const txId = String(obj.last_transaction?.id || "").trim();
+        const orderId = String(
+          obj.order?.id || obj.order_id || obj.last_transaction?.order || event.order_id || "",
+        ).trim();
+        const lookupKeys =
+          eventType === "subscription.paid" && (txId || orderId)
+            ? [txId, orderId].filter(Boolean)
+            : [checkoutId, orderId, subId].filter(Boolean);
+        const saveKeys = [checkoutId, orderId, subId, txId].filter(Boolean);
         const privatePem = env.LICENSE_ED25519_PRIVATE_PEM || env.STORE_RADAR_PRIVATE_KEY_PEM || "";
 
-        if (orderKeys.length > 0) {
-          const existing = await getStoredLicenseRecord(env, orderKeys);
-          if (existing) {
+        if (saveKeys.length > 0) {
+          const existing = lookupKeys.length > 0 ? await getStoredLicenseRecord(env, lookupKeys) : null;
+          if (existing && !(eventType === "subscription.paid" && existing.plan === "trial")) {
             return jsonResponse({
               ok: true,
               received: true,
@@ -625,7 +673,7 @@ export default {
                 email,
                 plan: resolved.plan,
                 days: resolved.days,
-                orderRef: orderId || checkoutId,
+                orderRef: orderId || txId || checkoutId,
               },
               privatePem,
             );
@@ -635,13 +683,13 @@ export default {
                 found: true,
                 product: resolved.product,
                 checkout_id: checkoutId || null,
-                order_id: orderId || null,
+                order_id: orderId || txId || null,
                 plan: resolved.plan,
                 email,
                 license_key: minted.token,
                 issued_at: new Date().toISOString(),
               };
-              await saveIssuedLicenseRecord(env, orderKeys, record);
+              await saveIssuedLicenseRecord(env, saveKeys, record);
               return jsonResponse({
                 ok: true,
                 received: true,
@@ -699,9 +747,18 @@ export default {
               cData.subscription?.status === "trialing" ||
               cData.subscription?.status === "active"
             ) {
-              const resolvedOrderId = String(cData.order?.id || orderId || "").trim();
+              const resolvedOrderId = String(
+                (typeof cData.order === "string" ? cData.order : cData.order?.id) || orderId || "",
+              ).trim();
               const email = String(cData.customer?.email || "buyer@creem.io").trim();
-              const resolved = resolveCreemPlan(cData, cData.subscription?.status === "trialing" ? "subscription.trialing" : "checkout.completed");
+              const subStatus = String(cData.subscription?.status || "").toLowerCase();
+              const fallbackEvent =
+                subStatus === "trialing"
+                  ? "subscription.trialing"
+                  : subStatus === "active"
+                    ? "subscription.paid"
+                    : "checkout.completed";
+              const resolved = resolveCreemPlan(cData, fallbackEvent);
               const minted = await mintOpc1LicenseWeb(
                 {
                   product: resolved.product,

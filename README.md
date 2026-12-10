@@ -1,5 +1,7 @@
 # Store Radar Pro (`store-radar-mcp` v2.2)
 
+[![a3152557994-ship-it/store-radar-mcp MCP server](https://glama.ai/mcp/servers/a3152557994-ship-it/store-radar-mcp/badges/score.svg)](https://glama.ai/mcp/servers/a3152557994-ship-it/store-radar-mcp)
+
 > **Apple App Store & Google Play Profitable Niche & Weak-Competitor Radar — Replaces `$108/yr` Astro ASO & `$430/yr` Appfigures**
 > Available as a **Remote Cloudflare Worker MCP Server (Streamable HTTP)**, a **Zero-Dependency Local MCP Server / CLI (`npx`)**, and an **Interactive Web Workbench**.
 

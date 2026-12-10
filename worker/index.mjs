@@ -147,15 +147,20 @@ async function checkWorkerEntitlement(request, bodyArgs = {}, env = {}) {
 
 function resolveCreemPlan(obj = {}, eventType = "") {
   const text = `${obj.product?.name || ""} ${obj.plan || ""} ${obj.billing_period || ""} ${eventType}`.toLowerCase();
-  if (eventType === "subscription.trialing" || /trial|sprint|3-day/.test(text)) {
-    return { product: PRODUCT_SLUG, plan: "trial", days: 4 };
-  }
-  if (/all-access|agency|bundle/.test(text)) {
+  if (/all-access|agency|bundle|wildcard/.test(text)) {
     return { product: "*", plan: "all-access", days: 0 };
   }
-  if (/month|月/.test(text)) return { product: PRODUCT_SLUG, plan: "monthly", days: 35 };
-  if (/annual|year|年/.test(text)) return { product: PRODUCT_SLUG, plan: "annual", days: 370 };
-  return { product: PRODUCT_SLUG, plan: "lifetime", days: 0 };
+  const targetProduct = /stylepeek/.test(text)
+    ? "stylepeek"
+    : /geo[\s-]*doctor/.test(text)
+      ? "geo-doctor"
+      : PRODUCT_SLUG;
+  if (eventType === "subscription.trialing" || /trial|sprint|3-day/.test(text)) {
+    return { product: targetProduct, plan: "trial", days: 4 };
+  }
+  if (/month|every-month|月/.test(text)) return { product: targetProduct, plan: "monthly", days: 35 };
+  if (/annual|year|every-year|年/.test(text)) return { product: targetProduct, plan: "annual", days: 370 };
+  return { product: targetProduct, plan: "lifetime", days: 0 };
 }
 
 async function getStoredLicenseRecord(env, keys = []) {
@@ -688,7 +693,12 @@ export default {
           });
           if (r.ok) {
             const cData = await r.json();
-            if (cData.status === "completed" || cData.order?.status === "paid" || cData.subscription?.status === "trialing") {
+            if (
+              cData.status === "completed" ||
+              cData.order?.status === "paid" ||
+              cData.subscription?.status === "trialing" ||
+              cData.subscription?.status === "active"
+            ) {
               const resolvedOrderId = String(cData.order?.id || orderId || "").trim();
               const email = String(cData.customer?.email || "buyer@creem.io").trim();
               const resolved = resolveCreemPlan(cData, cData.subscription?.status === "trialing" ? "subscription.trialing" : "checkout.completed");

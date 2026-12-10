@@ -11,5 +11,5 @@
 ## Distribution & Endpoints
 - **Remote HTTP MCP (`worker/`)**: `https://store-radar-mcp.a3152557994.workers.dev/mcp` (Streamable HTTP + REST API + OpenAPI 3.1 + Creem Webhook).
 - **Local MCP / CLI (`npx`)**: `npx -y github:a3152557994-ship-it/store-radar-mcp`.
-- **Checkout & Support (数创引擎工作室)**: https://creem.io/stores/replyradar · Email `3152557994@qq.com` / `a3152557994@gmail.com` · WeChat/QQ `3152557994`.
+- **Checkout & Support (数创引擎工作室)**: https://www.creem.io/payment/prod_7jddXN6TgUovCjF2GqmUce · Email `3152557994@qq.com` / `a3152557994@gmail.com` · WeChat/QQ `3152557994`.
 - **Website & Pricing**: https://a3152557994-ship-it.github.io/store-radar-mcp/

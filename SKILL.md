@@ -53,5 +53,5 @@ npx -y github:a3152557994-ship-it/store-radar-mcp battlecard --country us --plat
 ## Pricing & Unlock ($7 Trial · $39 / ¥69 Lifetime 50% OFF · $129 Agency)
 
 - Interactive Web Scanner & Pro Key Unlock: https://a3152557994-ship-it.github.io/store-radar-mcp/
-- Overseas Checkout (Creem): https://creem.io/stores/replyradar
+- Overseas Checkout (Creem Live): https://www.creem.io/payment/prod_7jddXN6TgUovCjF2GqmUce
 - Direct Support / Custom App Engineering (数创引擎工作室): `a3152557994@gmail.com` · `3152557994@qq.com` · WeChat/QQ `3152557994`

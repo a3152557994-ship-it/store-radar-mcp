@@ -666,4 +666,36 @@ test("Cloudflare Worker remote MCP handles tools/list (annotations), free probe,
   assert.equal(agencyRes.product, "*");
   assert.equal(agencyRes.plan, "all-access");
   assert.equal(verifyLicense(agencyRes.license_key, "store-radar-mcp", whSpkiB64).valid, true);
+  assert.equal(verifyLicense(agencyRes.license_key, "stylepeek", whSpkiB64).valid, true);
+
+  // 8. StylePeek Pro & GEO Doctor Pro webhooks mint dedicated product-scoped OPC1. keys
+  for (const [slug, prodName, chkId] of [
+    ["stylepeek", "StylePeek Pro — Launch Lifetime Buyout", "chk_sp_101"],
+    ["geo-doctor", "GEO Doctor Pro — Brand Pro Lifetime", "chk_geo_202"],
+  ]) {
+    const pBody = JSON.stringify({
+      id: `evt_${chkId}`,
+      eventType: "checkout.completed",
+      object: {
+        id: chkId,
+        order: { id: `ord_${chkId}` },
+        product: { name: prodName },
+        customer: { email: `buyer@${slug}.dev` },
+      },
+    });
+    const pSig = crypto.createHmac("sha256", secret).update(pBody).digest("hex");
+    const pJson = await (
+      await worker.fetch(
+        new Request("https://radar.example.workers.dev/webhooks/creem", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "creem-signature": pSig },
+          body: pBody,
+        }),
+        workerEnv,
+      )
+    ).json();
+    assert.equal(pJson.issued, true);
+    assert.equal(pJson.product, slug);
+    assert.equal(verifyLicense(pJson.license_key, slug, whSpkiB64).valid, true);
+  }
 });

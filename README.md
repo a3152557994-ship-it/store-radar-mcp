@@ -39,7 +39,7 @@ npm test
 
 ## Checkout & Support (数创引擎工作室)
 
-- **Overseas Checkout**: [https://creem.io/stores/replyradar](https://creem.io/stores/replyradar)
+- **Overseas Checkout (Creem Live)**: [$7 3-Day Trial](https://www.creem.io/payment/prod_2Yyxq1YOvF16BdMq13RriL) · [$39 Solo Pro Lifetime (50% OFF)](https://www.creem.io/payment/prod_7jddXN6TgUovCjF2GqmUce) · [$129 Agency All-Access](https://www.creem.io/payment/prod_7PbchAp3KNiMot36xzTu37)
 - **Official Email / Domestic Delivery**: `3152557994@qq.com` · `a3152557994@gmail.com` · WeChat/QQ `3152557994`
 
 ## License

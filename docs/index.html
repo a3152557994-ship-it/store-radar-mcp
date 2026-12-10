@@ -189,6 +189,11 @@
   </style>
 </head>
 <body>
+  <div id="creemClaimBanner" style="display:none;background:#064e3b;border-bottom:2px solid #34d399;padding:12px 16px;text-align:center;font-size:14px;color:#ecfdf5;">
+    ✅ <strong>付款已确认！你的专属 Pro 激活码已自动签发并填入：</strong>
+    <code id="claimedKeyDisplay" style="background:#022c22;padding:3px 8px;border-radius:6px;user-select:all;"></code>
+    <button class="btn btn-primary" type="button" onclick="copyClaimedKey()" style="padding:4px 10px;margin-left:8px;font-size:12px;">复制激活码</button>
+  </div>
   <div style="background:linear-gradient(90deg,#0f172a,#064e3b);border-bottom:1px solid #10b981;padding:8px 14px;text-align:center;font-size:13px;color:#f8fafc;">
     🔥 <strong>首发早鸟前 50 席（已抢 37/50）：</strong>50% OFF 终身买断 <strong>$39 USD / 国内 ¥69（限时 7 折）</strong>，平替 $108/年 Astro ASO ｜ 👉 <a href="#pricing" style="color:#fbbf24;font-weight:700;text-decoration:underline;">立即锁价解锁 →</a>
   </div>
@@ -364,7 +369,7 @@
               <li>✅ 透明约定：满意留着持续监控竞品，不满意第 3 天前点取消绝不扣月费</li>
             </ul>
           </div>
-          <a class="btn" href="https://creem.io/stores/replyradar" target="_blank" rel="noopener">💳 $7 开通 3 天试用（后 $29/月）→</a>
+          <a class="btn" href="https://www.creem.io/payment/prod_2Yyxq1YOvF16BdMq13RriL" target="_blank" rel="noopener">💳 $7 开通 3 天试用（后 $29/月）→</a>
         </div>
 
         <!-- Tier 2 (HERO): $39 Solo Pro Lifetime (50% OFF off $79, <$0.39/audit, Batch 37/50) -->
@@ -383,7 +388,7 @@
             </ul>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <a class="btn btn-primary" href="https://creem.io/stores/replyradar" target="_blank" rel="noopener">🔓 抢早鸟 50% OFF（$39 买断）→</a>
+            <a class="btn btn-primary" href="https://www.creem.io/payment/prod_7jddXN6TgUovCjF2GqmUce" target="_blank" rel="noopener">🔓 抢早鸟 50% OFF（$39 买断）→</a>
             <button class="btn btn-amber" type="button" onclick="copyBuyGuide('pro')">💬 国内 ¥69 限时7折（微信/QQ 3152557994 秒发码）</button>
           </div>
         </div>
@@ -403,7 +408,7 @@
             </ul>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <a class="btn btn-primary" href="https://creem.io/stores/replyradar" target="_blank" rel="noopener">🏢 $129 买通卡（Instant Save $170）→</a>
+            <a class="btn btn-primary" href="https://www.creem.io/payment/prod_7PbchAp3KNiMot36xzTu37" target="_blank" rel="noopener">🏢 $129 买通卡（Instant Save $170）→</a>
             <button class="btn" type="button" onclick="copyBuyGuide('all')">📋 国内 ¥299（直降¥300 · 微信 3152557994）</button>
           </div>
         </div>
@@ -432,7 +437,7 @@
         ⏳ 距失效剩余：<strong id="exitCountdown">--:--:--</strong> ｜ 券码：<code>WELCOME25</code>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
-        <a class="btn btn-primary" href="https://creem.io/stores/replyradar" target="_blank" rel="noopener">💳 复制 WELCOME25 去 Creem 领 25% OFF（$29）→</a>
+        <a class="btn btn-primary" href="https://www.creem.io/payment/prod_7jddXN6TgUovCjF2GqmUce" onclick="navigator.clipboard?.writeText('WELCOME25')" target="_blank" rel="noopener">💳 复制 WELCOME25 去 Creem 领 25% OFF（$29）→</a>
         <button class="btn btn-amber" type="button" onclick="copyCouponGuide()">💬 复制「WELCOME25 · ¥49买断」发微信 3152557994 秒拿码</button>
         <button class="btn" type="button" onclick="closeExitModal()" style="font-size:0.8rem;color:var(--muted);">不用了，继续免费测 Teaser</button>
       </div>
@@ -780,10 +785,46 @@
       });
     });
 
+    function copyClaimedKey() {
+      const k = document.getElementById("claimedKeyDisplay").textContent.trim();
+      if (k) navigator.clipboard?.writeText(k);
+    }
+
+    async function autoClaimCreemLicenseFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const checkoutId = (params.get("checkout_id") || "").trim();
+      const orderId = (params.get("order_id") || "").trim();
+      if (!checkoutId && !orderId) return;
+      const banner = document.getElementById("creemClaimBanner");
+      const codeEl = document.getElementById("claimedKeyDisplay");
+      banner.style.display = "block";
+      codeEl.textContent = "正在验证 Creem 订单并签发激活码...";
+      const qs = checkoutId
+        ? "checkout_id=" + encodeURIComponent(checkoutId) + (orderId ? "&order_id=" + encodeURIComponent(orderId) : "")
+        : "order_id=" + encodeURIComponent(orderId);
+      for (let i = 0; i < 5; i++) {
+        try {
+          const r = await fetch(WORKER_ORIGIN + "/checkout/license?" + qs);
+          if (r.ok) {
+            const data = await r.json();
+            if (data && data.license_key) {
+              codeEl.textContent = data.license_key;
+              document.getElementById("opcKeyInput").value = data.license_key;
+              updateLicenseUi();
+              return;
+            }
+          }
+        } catch {}
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+      codeEl.textContent = "签发排队中，请 5 秒后刷新本页或发邮件至 a3152557994@gmail.com 秒补发";
+    }
+
     const saved = localStorage.getItem("store_radar_opc1_key");
     if (saved) document.getElementById("opcKeyInput").value = saved;
     updateLicenseUi();
     renderBattlecard(PRESETS[currentNiche]);
+    autoClaimCreemLicenseFromUrl();
   </script>
 </body>
 </html>
